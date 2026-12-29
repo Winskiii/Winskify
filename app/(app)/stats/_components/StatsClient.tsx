@@ -32,7 +32,7 @@ import {
   MoodRingChart,
   type MoodRingDatum,
 } from '@/components/charts/BklitCharts';
-import { MOOD_ORDER } from '@/lib/enrichment/moods';
+import { MOOD_ORDER, classifyGenreMood, formatGenreLabel } from '@/lib/enrichment/moods';
 import type {
   ArtistDto,
   ListeningInsightsDto,
@@ -257,7 +257,9 @@ export function StatsClient({
     setType(nextType);
     setRange(nextRange);
     const params = new URLSearchParams({ type: nextType, range: nextRange });
-    router.replace(`/stats?${params.toString()}`, { scroll: false });
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', `/stats?${params.toString()}`);
+    }
     void fetchTop(nextType, nextRange, 0, false);
   };
 
@@ -344,43 +346,67 @@ export function StatsClient({
     }
   };
 
-  const moodRingData = useMemo<MoodRingDatum[]>(() => {
-    const plays = insights?.recentPlaysEnriched ?? [];
-    if (plays.length === 0) return [];
-    const byMood = new Map<
-      (typeof MOOD_ORDER)[number],
-      { count: number; genres: Map<string, number> }
-    >();
-    for (const p of plays) {
-      let entry = byMood.get(p.mood);
-      if (!entry) {
-        entry = { count: 0, genres: new Map() };
-        byMood.set(p.mood, entry);
-      }
-      entry.count += 1;
-      entry.genres.set(p.genre, (entry.genres.get(p.genre) ?? 0) + 1);
-    }
-    return MOOD_ORDER.map((mood) => {
-      const entry = byMood.get(mood);
-      const value = entry?.count ?? 0;
-      let topGenre: string | null = null;
-      let topGCount = 0;
-      if (entry) {
-        for (const [g, c] of entry.genres.entries()) {
-          if (c > topGCount) {
-            topGCount = c;
-            topGenre = g;
+  const { moodRingData, moodRingTotalMs, moodRingUnit } = useMemo(() => {
+    const topGenres = insights?.topGenres ?? [];
+    const totalTracksInGenres = topGenres.reduce((sum, g) => sum + g.trackCount, 0);
+    const useTrackCounts = totalTracksInGenres > 0;
+
+    if (topGenres.length > 0) {
+      const byMood = new Map<
+        (typeof MOOD_ORDER)[number],
+        { value: number; durationMs: number; topGenre: string | null; topGenreScore: number }
+      >();
+
+      let grandTotal = 0;
+      let grandDurationMs = 0;
+
+      for (const g of topGenres) {
+        const mood = classifyGenreMood(g.genre);
+        const val = useTrackCounts ? g.trackCount : g.count;
+        if (val <= 0) continue;
+
+        grandTotal += val;
+        grandDurationMs += g.totalDurationMs;
+
+        const existing = byMood.get(mood);
+        if (existing) {
+          existing.value += val;
+          existing.durationMs += g.totalDurationMs;
+          if (val > existing.topGenreScore) {
+            existing.topGenreScore = val;
+            existing.topGenre = formatGenreLabel(g.genre);
           }
+        } else {
+          byMood.set(mood, {
+            value: val,
+            durationMs: g.totalDurationMs,
+            topGenre: formatGenreLabel(g.genre),
+            topGenreScore: val,
+          });
         }
       }
+
+      const items: MoodRingDatum[] = MOOD_ORDER.map((mood) => {
+        const entry = byMood.get(mood);
+        const value = entry?.value ?? 0;
+        return {
+          mood,
+          value,
+          percent: grandTotal > 0 ? Math.round((value / grandTotal) * 100) : 0,
+          durationMs: entry?.durationMs ?? 0,
+          topGenre: entry?.topGenre ?? null,
+        };
+      }).sort((a, b) => b.value - a.value);
+
       return {
-        mood,
-        value,
-        percent: Math.round((value / plays.length) * 100),
-        topGenre,
+        moodRingData: items,
+        moodRingTotalMs: grandDurationMs,
+        moodRingUnit: useTrackCounts ? 'TOP SONGS' : 'TOP ARTISTS',
       };
-    }).sort((a, b) => b.value - a.value);
-  }, [insights?.recentPlaysEnriched]);
+    }
+
+    return { moodRingData: [] as MoodRingDatum[], moodRingTotalMs: 0, moodRingUnit: 'TOP SONGS' };
+  }, [insights?.topGenres]);
 
   const currentCount = type === 'tracks' ? tracks.length : type === 'artists' ? artists.length : 0;
   const canLoadMore =
@@ -536,68 +562,134 @@ export function StatsClient({
             </p>
           </div>
         ) : (
-          <section aria-label="top genres ranking" className="flex flex-col">
-            <div className="pb-2 border-b border-ink-black flex flex-wrap items-baseline justify-between gap-2">
-              <span className="mono-label text-ink-black">WEIGHTED GENRE RANKING</span>
-              <span className="mono-label text-graphite-ink">
-                {genres.artistSampleSize} ARTISTS · {genres.items.length} GENRES ·{' '}
-                {genres.source === 'itunes' ? 'ENRICHED VIA APPLE CATALOG' : 'SPOTIFY CATALOG'}
-              </span>
+          <section aria-label="top genres ranking" className="flex flex-col gap-[24px]">
+            {/* 4-cell factual summary bar for the active time range (4 weeks / 6 months / 1 year) */}
+            <div className="grid grid-cols-2 md:grid-cols-4 border-t border-l border-steel-gray rounded-[8px] overflow-hidden">
+              <div className="p-[16px] bg-surface-white border-r border-b border-steel-gray">
+                <p className="mono-label text-[10px] text-graphite-ink">
+                  GENRES · {timeRangeLabel(range).toUpperCase()}
+                </p>
+                <p className="text-[24px] leading-[1.2] font-light text-ink-black mt-1.5">
+                  {genres.items.length}
+                </p>
+                <p className="text-[12px] text-graphite-ink mt-1">
+                  from {genres.artistSampleSize} top artists
+                </p>
+              </div>
+              <div className="p-[16px] bg-surface-white border-r border-b border-steel-gray">
+                <p className="mono-label text-[10px] text-graphite-ink">TOP SONGS &amp; RUNTIME</p>
+                <p className="text-[24px] leading-[1.2] font-light text-ink-black mt-1.5">
+                  {genres.trackSampleSize} songs
+                </p>
+                <p className="text-[12px] text-graphite-ink mt-1">
+                  {formatTotalDuration(genres.totalTrackDurationMs)} total duration
+                </p>
+              </div>
+              <div className="p-[16px] bg-surface-white border-r border-b border-steel-gray">
+                <p className="mono-label text-[10px] text-graphite-ink">#1 DOMINANT GENRE</p>
+                <p className="text-[22px] leading-[1.2] font-light text-ink-black mt-1.5 truncate">
+                  {formatGenreLabel(genres.items[0]?.genre ?? '—')}
+                </p>
+                <p className="text-[12px] text-graphite-ink mt-1 truncate">
+                  {genres.items[0]
+                    ? `${genres.items[0].trackCount} songs · ${formatTotalDuration(
+                        genres.items[0].totalDurationMs
+                      )}`
+                    : '—'}
+                </p>
+              </div>
+              <div className="p-[16px] bg-surface-white border-r border-b border-steel-gray">
+                <p className="mono-label text-[10px] text-graphite-ink">LOGGED PLAYS IN WINDOW</p>
+                <p className="text-[24px] leading-[1.2] font-light text-ink-black mt-1.5">
+                  {genres.loggedPlaysCount}
+                </p>
+                <p className="text-[12px] text-graphite-ink mt-1">
+                  {formatTotalDuration(genres.loggedDurationMs)} listened
+                </p>
+              </div>
             </div>
 
-            <ol className="divide-y divide-steel-gray border-b border-steel-gray">
-              {genres.items.map((item, idx) => {
-                const barPct = Math.max(4, Math.round((item.weight / maxGenreWeight) * 100));
-                return (
-                  <li
-                    key={item.genre}
-                    className="py-[14px] px-1 grid grid-cols-[36px_minmax(0,1fr)] md:grid-cols-[44px_220px_minmax(0,1fr)_96px] gap-x-[15px] gap-y-2 items-center hover:bg-surface-white/70 transition-colors duration-[120ms] ease-linear"
-                  >
-                    <span className="mono-label text-graphite-ink text-right">
-                      {formatRank(idx + 1)}
-                    </span>
+            <div className="flex flex-col">
+              <div className="pb-2 border-b border-ink-black flex flex-wrap items-baseline justify-between gap-2">
+                <span className="mono-label text-ink-black">
+                  WEIGHTED GENRE RANKING · {timeRangeLabel(range).toUpperCase()}
+                </span>
+                <span className="mono-label text-graphite-ink">
+                  {genres.artistSampleSize} ARTISTS · {genres.trackSampleSize} TOP SONGS ·{' '}
+                  {genres.source === 'itunes' ? 'ENRICHED VIA APPLE CATALOG' : 'SPOTIFY CATALOG'}
+                </span>
+              </div>
 
-                    <div className="min-w-0">
-                      <p className="text-[15px] leading-[1.3] font-medium text-ink-black truncate capitalize">
-                        {item.genre}
-                      </p>
-                      <p className="mono-label text-[11px] text-graphite-ink mt-0.5">
-                        {item.count} {item.count === 1 ? 'ARTIST' : 'ARTISTS'} · {item.sharePercent}
-                        % SHARE
-                      </p>
-                    </div>
+              <ol className="divide-y divide-steel-gray border-b border-steel-gray">
+                {genres.items.map((item, idx) => {
+                  const barPct = Math.max(4, Math.round((item.weight / maxGenreWeight) * 100));
+                  const genreMinsLabel = formatTotalDuration(item.totalDurationMs);
+                  const loggedMinsLabel = formatTotalDuration(item.loggedDurationMs);
+                  return (
+                    <li
+                      key={item.genre}
+                      className="py-[14px] px-2 grid grid-cols-[36px_minmax(0,1fr)] md:grid-cols-[44px_240px_minmax(0,1fr)_168px] gap-x-[15px] gap-y-2 items-center hover:bg-surface-white/70 transition-colors duration-[120ms] ease-linear"
+                    >
+                      <span className="mono-label text-graphite-ink text-right">
+                        {formatRank(idx + 1)}
+                      </span>
 
-                    <div className="col-start-2 md:col-start-3 flex flex-col gap-1.5 min-w-0">
-                      <div className="w-full h-[6px] bg-steel-gray relative">
-                        <div
-                          className={`h-full ${idx === 0 ? 'bg-amber' : 'bg-ink-black'}`}
-                          style={{ width: `${barPct}%` }}
-                        />
+                      <div className="min-w-0">
+                        <p className="text-[15px] leading-[1.3] font-medium text-ink-black truncate">
+                          {formatGenreLabel(item.genre)}
+                        </p>
+                        <p className="mono-label text-[11px] text-graphite-ink mt-0.5">
+                          {item.count} {item.count === 1 ? 'ARTIST' : 'ARTISTS'} ·{' '}
+                          {item.trackCount} {item.trackCount === 1 ? 'SONG' : 'SONGS'} ·{' '}
+                          {genreMinsLabel.toUpperCase()}
+                        </p>
+                        {item.loggedPlayCount > 0 ? (
+                          <p className="mono-label text-[10px] text-ink-black/70 mt-0.5">
+                            {item.loggedPlayCount}{' '}
+                            {item.loggedPlayCount === 1 ? 'LOGGED PLAY' : 'LOGGED PLAYS'} (
+                            {loggedMinsLabel})
+                          </p>
+                        ) : null}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-graphite-ink">
-                        {item.topArtists.map((artist, aIdx) => (
-                          <span key={artist.id} className="inline-flex items-center gap-2">
-                            <Link
-                              href={`/artist/${artist.id}`}
-                              className="hover:text-ink-black hover:underline underline-offset-4"
-                            >
-                              {artist.name}
-                            </Link>
-                            {aIdx < item.topArtists.length - 1 ? (
-                              <span aria-hidden="true">·</span>
-                            ) : null}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
 
-                    <span className="hidden md:block mono-label text-ink-black text-right">
-                      {item.sharePercent}%
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
+                      <div className="col-start-2 md:col-start-3 flex flex-col gap-1.5 min-w-0">
+                        <div className="w-full h-[6px] rounded-[2px] bg-steel-gray overflow-hidden relative">
+                          <div
+                            className={`h-full ${idx === 0 ? 'bg-amber' : 'bg-ink-black'}`}
+                            style={{ width: `${barPct}%` }}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-graphite-ink">
+                          {item.topArtists.map((artist, aIdx) => (
+                            <span key={artist.id} className="inline-flex items-center gap-2">
+                              <Link
+                                href={`/artist/${artist.id}`}
+                                className="hover:text-ink-black hover:underline underline-offset-4"
+                              >
+                                {artist.name}
+                              </Link>
+                              {aIdx < item.topArtists.length - 1 ? (
+                                <span aria-hidden="true">·</span>
+                              ) : null}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="hidden md:flex flex-col items-end text-right shrink-0">
+                        <span className="mono-label text-[12px] font-medium text-ink-black">
+                          {item.trackCount} {item.trackCount === 1 ? 'song' : 'songs'} ·{' '}
+                          {genreMinsLabel}
+                        </span>
+                        <span className="mono-label text-[11px] text-graphite-ink mt-0.5">
+                          {item.sharePercent}% share
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
           </section>
         )
       ) : loading || !insights ? (
@@ -656,15 +748,25 @@ export function StatsClient({
             </div>
           </section>
 
-          {/* Bklit-inspired Mood Distribution Ring + 6-Axis Listening DNA Radar */}
+          {/* Bklit-inspired Mood Distribution Ring + 6-Axis Listening DNA Radar (both tied to selected range) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-[22px]">
-            <MoodRingChart data={moodRingData} totalLabel="RECENT PLAYS" />
-            <MoodRadarChart topGenres={insights.topGenres} />
+            <MoodRingChart
+              data={moodRingData}
+              totalLabel={moodRingUnit}
+              rangeLabel={timeRangeLabel(range)}
+              totalDurationMs={moodRingTotalMs}
+            />
+            <MoodRadarChart
+              topGenres={insights.topGenres}
+              rangeLabel={timeRangeLabel(range)}
+            />
           </div>
 
           {/* 24-Hour Stacked Mood Swing & Dominant Genre by Hour */}
           <HourlyMoodSwingChart
             plays={insights.recentPlaysEnriched}
+            coverage={insights.historyCoverage}
+            rangeLabel={timeRangeLabel(range)}
             onPlayTrack={
               isPremium
                 ? (uri) => mutatePlayerAction({ action: 'play', uris: [uri] })
@@ -768,7 +870,9 @@ export function StatsClient({
             <section aria-label="track length and replays" className="flex flex-col gap-[15px]">
               <div className="border-b border-ink-black pb-2 flex items-baseline justify-between">
                 <h2 className="mono-label text-ink-black">03 / TRACK EXTREMES &amp; REPLAYS</h2>
-                <span className="mono-label text-graphite-ink">LAST 50 PLAYS</span>
+                <span className="mono-label text-graphite-ink">
+                  {insights.historyCoverage.totalPlays} LOGGED PLAYS
+                </span>
               </div>
 
               {insights.shortestTrack && insights.longestTrack ? (

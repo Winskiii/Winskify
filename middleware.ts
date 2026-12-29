@@ -106,6 +106,11 @@ export function middleware(request: NextRequest) {
 
   response.headers.set('Content-Security-Policy', csp);
 
+  // Never cache the root entry page so returning logged-in users immediately redirect to /dashboard
+  if (pathname === '/') {
+    response.headers.set('Cache-Control', 'private, no-store, max-age=0');
+  }
+
   // Public shareable display URLs: prevent indexing & prevent token leakage via Referer
   if (
     pathname === '/share' ||

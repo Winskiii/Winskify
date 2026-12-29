@@ -18,6 +18,7 @@ export interface CookieConfig {
   sameSite: 'lax';
   path: '/';
   maxAge: number;
+  expires?: Date;
 }
 
 export function getSessionCookieOptions(maxAge = SESSION_MAX_AGE_SECONDS): CookieConfig {
@@ -27,6 +28,7 @@ export function getSessionCookieOptions(maxAge = SESSION_MAX_AGE_SECONDS): Cooki
     sameSite: 'lax',
     path: '/',
     maxAge,
+    expires: new Date(Date.now() + maxAge * 1000),
   };
 }
 

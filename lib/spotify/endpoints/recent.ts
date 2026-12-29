@@ -1,4 +1,5 @@
 import 'server-only';
+import { recordRecentPlays } from '@/lib/db/history';
 import { spotifyFetch } from '@/lib/spotify/client';
 import { SpotifyApiError } from '@/lib/spotify/errors';
 import { mapRecentPlay, rawRecentResponseSchema } from '@/lib/spotify/schemas';
@@ -35,6 +36,9 @@ export async function getRecentlyPlayed(
 
   const items = raw.items.map(mapRecentPlay);
   const nextCursor = raw.cursors?.before ?? null;
+
+  // Non-blocking background archive into Supabase listening_history (when table exists)
+  void recordRecentPlays(userId, items).catch(() => {});
 
   return {
     items,

@@ -329,14 +329,28 @@ export interface GenreRankDto {
   count: number;
   weight: number;
   sharePercent: number;
+  /** Exact count of top tracks in this genre for the selected range */
+  trackCount: number;
+  /** Exact summed durationMs of those top tracks in this genre */
+  totalDurationMs: number;
+  /** Exact count of logged timestamped plays in this genre within the selected range */
+  loggedPlayCount: number;
+  /** Exact summed durationMs of logged plays in this genre within the selected range */
+  loggedDurationMs: number;
   topArtists: ArtistSummaryDto[];
 }
 
 export interface TopGenresResponseDto {
+  range: TimeRange;
   items: GenreRankDto[];
   artistSampleSize: number;
+  trackSampleSize: number;
+  totalTrackDurationMs: number;
+  loggedPlaysCount: number;
+  loggedDurationMs: number;
   totalGenreMentions: number;
   source: 'spotify' | 'itunes' | 'none';
+  historySource: 'archived_history' | 'spotify_recent_50';
 }
 
 export interface TopAlbumInsightDto {
@@ -377,11 +391,22 @@ export interface EnrichedRecentPlayDto {
   trackUri: string;
   artistId: string;
   artistName: string;
+  durationMs: number;
   genre: string;
   mood: MoodCategory;
 }
 
+export interface HistoryCoverageDto {
+  source: 'archived_history' | 'spotify_recent_50';
+  windowDays: number;
+  totalPlays: number;
+  totalDurationMs: number;
+  earliestPlayedAt: string | null;
+  latestPlayedAt: string | null;
+}
+
 export interface ListeningInsightsDto {
+  range: TimeRange;
   sampleTracks: number;
   uniqueArtists: number;
   uniqueAlbums: number;
@@ -398,6 +423,7 @@ export interface ListeningInsightsDto {
   recentPlayedAt: string[];
   recentPlaysEnriched: EnrichedRecentPlayDto[];
   topGenres: GenreRankDto[];
+  historyCoverage: HistoryCoverageDto;
 }
 
 export interface LyricLineDto {

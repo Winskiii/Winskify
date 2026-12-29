@@ -10,7 +10,6 @@ import { getArtistNames, getBestImageUrl } from '@/lib/query/format';
 import { HeroBand } from '@/components/catalog/HeroBand';
 import { CatalogGrid } from '@/components/catalog/CatalogGrid';
 import { GridCard } from '@/components/catalog/GridCard';
-import { SpotifyAttribution } from '@/components/chrome/SpotifyAttribution';
 import { ItemActionMenu } from '@/components/menus/ItemActionMenu';
 import { Button } from '@/components/ui/Button';
 import type {
@@ -71,11 +70,7 @@ export function DashboardClient({
 
   return (
     <div className="w-full flex flex-col">
-      {/* Compact page header with single <h1> and Spotify attribution */}
-      <div className="w-full max-w-[1200px] mx-auto px-[15px] md:px-[33px] lg:px-[66px] py-[22px] flex flex-wrap items-baseline justify-between gap-[15px]">
-        <h1 className="text-[40px] leading-[1.11] font-light text-ink-black">dashboard</h1>
-        <SpotifyAttribution surface="canvas" showText />
-      </div>
+      <h1 className="sr-only">Winskify dashboard</h1>
 
       {/* Now-Playing / Last-Played Carbon HeroBand */}
       <HeroBand

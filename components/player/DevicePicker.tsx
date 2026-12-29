@@ -96,13 +96,15 @@ export function DevicePicker({ open: openProp, onClose: onCloseProp }: DevicePic
                   </span>
                   <span className="text-[13px] leading-[1.5] font-thin text-graphite-ink">
                     {webStatus === 'loading'
-                      ? 'connecting web playback sdk…'
-                      : 'loads spotify web playback sdk on demand'}
+                      ? 'auto-connecting web playback sdk…'
+                      : webStatus === 'ready'
+                        ? 'auto-connected — click to switch playback here'
+                        : 'plays directly in this browser'}
                   </span>
                 </span>
               </span>
               <span className="mono-label text-ink-black shrink-0">
-                {webStatus === 'ready' ? 'ACTIVE' : 'CONNECT'}
+                {webStatus === 'ready' ? 'READY' : webStatus === 'loading' ? 'CONNECTING' : 'CONNECT'}
               </span>
             </button>
           </div>

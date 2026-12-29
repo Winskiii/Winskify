@@ -49,6 +49,11 @@ export interface SdkLocalController {
   setVolume: (volume: number) => Promise<void>;
 }
 
+export interface SdkLifecycleActions {
+  ensureReady: () => Promise<string | null>;
+  activateElement: () => void;
+}
+
 export interface PlayerRuntimeContextValue {
   isPremium: boolean;
   markNonPremium: () => void;
@@ -59,6 +64,9 @@ export interface PlayerRuntimeContextValue {
   setSdkState: (active: boolean, deviceId: string | null) => void;
   registerSdkController: (controller: SdkLocalController | null) => void;
   getSdkController: () => SdkLocalController | null;
+  registerSdkLifecycle: (actions: SdkLifecycleActions | null) => void;
+  ensureSdkReady: () => Promise<string | null>;
+  activateSdkElement: () => void;
   isDevicePickerOpen: boolean;
   setDevicePickerOpen: (open: boolean) => void;
   isQueueOpen: boolean;
@@ -78,6 +86,9 @@ const PlayerRuntimeContext = createContext<PlayerRuntimeContextValue>({
   setSdkState: () => undefined,
   registerSdkController: () => undefined,
   getSdkController: () => null,
+  registerSdkLifecycle: () => undefined,
+  ensureSdkReady: async () => null,
+  activateSdkElement: () => undefined,
   isDevicePickerOpen: false,
   setDevicePickerOpen: () => undefined,
   isQueueOpen: false,
@@ -109,6 +120,7 @@ export function PlayerRuntimeProvider({
   const [isQueueOpen, setQueueOpen] = useState(false);
   const [isLyricsOpen, setLyricsOpen] = useState(false);
   const sdkControllerRef = useRef<SdkLocalController | null>(null);
+  const sdkLifecycleRef = useRef<SdkLifecycleActions | null>(null);
 
   const isPremium = initialPremium && !downgradedToFree;
 
@@ -127,6 +139,19 @@ export function PlayerRuntimeProvider({
 
   const getSdkController = useCallback(() => sdkControllerRef.current, []);
 
+  const registerSdkLifecycle = useCallback((actions: SdkLifecycleActions | null) => {
+    sdkLifecycleRef.current = actions;
+  }, []);
+
+  const ensureSdkReady = useCallback(async (): Promise<string | null> => {
+    if (!sdkLifecycleRef.current) return null;
+    return sdkLifecycleRef.current.ensureReady();
+  }, []);
+
+  const activateSdkElement = useCallback(() => {
+    sdkLifecycleRef.current?.activateElement();
+  }, []);
+
   const value = useMemo<PlayerRuntimeContextValue>(
     () => ({
       isPremium,
@@ -138,6 +163,9 @@ export function PlayerRuntimeProvider({
       setSdkState,
       registerSdkController,
       getSdkController,
+      registerSdkLifecycle,
+      ensureSdkReady,
+      activateSdkElement,
       isDevicePickerOpen,
       setDevicePickerOpen,
       isQueueOpen,
@@ -156,6 +184,9 @@ export function PlayerRuntimeProvider({
       setSdkState,
       registerSdkController,
       getSdkController,
+      registerSdkLifecycle,
+      ensureSdkReady,
+      activateSdkElement,
       isDevicePickerOpen,
       isQueueOpen,
       isLyricsOpen,
@@ -316,10 +347,13 @@ export function usePlayerAction() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const {
+    isPremium,
     setDevicePickerOpen,
     isSdkActive,
     sdkDeviceId,
     getSdkController,
+    ensureSdkReady,
+    activateSdkElement,
     markNonPremium,
   } = usePlayerRuntime();
   const timersRef = useRef<number[]>([]);
@@ -353,6 +387,9 @@ export function usePlayerAction() {
     { previous: PlaybackStateDto | null | undefined }
   >({
     mutationFn: async (payload) => {
+      // Unlock browser audio element synchronously inside the click/keydown gesture
+      activateSdkElement();
+
       // Fast path: when playing locally in the Web Playback SDK, execute transport actions
       // directly on the browser SDK instance (<15ms) instead of round-tripping through /api.
       const sdk = isSdkActive ? getSdkController() : null;
@@ -391,16 +428,64 @@ export function usePlayerAction() {
         }
       }
 
-      // Attach sdkDeviceId automatically for context plays when the browser SDK is active
+      const currentPlayback = queryClient.getQueryData<PlaybackStateDto | null>(
+        queryKeys.player.state()
+      );
+      const hasExternalActiveDevice = Boolean(
+        currentPlayback?.device?.isActive &&
+          (!sdkDeviceId || currentPlayback.device.id !== sdkDeviceId)
+      );
+
+      // Determine target device automatically when the user has no other active Spotify device
+      let targetDeviceId = payload.deviceId;
+      if (!targetDeviceId && payload.action !== 'transfer' && isPremium) {
+        if (sdkDeviceId && (isSdkActive || !hasExternalActiveDevice)) {
+          targetDeviceId = sdkDeviceId;
+        } else if (!hasExternalActiveDevice && payload.action === 'play') {
+          const readyId = await ensureSdkReady();
+          if (readyId) {
+            activateSdkElement();
+            targetDeviceId = readyId;
+          }
+        }
+      }
+
       const enrichedPayload =
-        isSdkActive && sdkDeviceId && !payload.deviceId && payload.action !== 'transfer'
-          ? { ...payload, deviceId: sdkDeviceId }
+        targetDeviceId && payload.action !== 'transfer'
+          ? { ...payload, deviceId: targetDeviceId }
           : payload;
 
-      return apiFetch('/api/player/action', {
-        method: 'POST',
-        body: JSON.stringify(enrichedPayload),
-      });
+      try {
+        return await apiFetch('/api/player/action', {
+          method: 'POST',
+          body: JSON.stringify(enrichedPayload),
+        });
+      } catch (err) {
+        // Self-heal NO_ACTIVE_DEVICE automatically by connecting Winskify Web Player & retrying once
+        if (
+          err instanceof ApiClientError &&
+          err.code === 'no_active_device' &&
+          isPremium &&
+          payload.action !== 'transfer'
+        ) {
+          const readyId = await ensureSdkReady();
+          if (readyId) {
+            activateSdkElement();
+            if (payload.action !== 'play') {
+              await apiFetch('/api/player/action', {
+                method: 'POST',
+                body: JSON.stringify({ action: 'transfer', deviceId: readyId, play: false }),
+              }).catch(() => undefined);
+              await new Promise((resolve) => window.setTimeout(resolve, 250));
+            }
+            return apiFetch('/api/player/action', {
+              method: 'POST',
+              body: JSON.stringify({ ...payload, deviceId: readyId }),
+            });
+          }
+        }
+        throw err;
+      }
     },
     onMutate: async (payload) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.player.state() });

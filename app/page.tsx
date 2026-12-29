@@ -115,21 +115,26 @@ function getErrorNotice(errorCode: string | undefined): string | null {
 }
 
 export default async function LandingPage({ searchParams }: LandingPageProps) {
+  const sp = await searchParams;
+  const rawNext = typeof sp.next === 'string' ? sp.next : undefined;
+  const rawError = typeof sp.error === 'string' ? sp.error : undefined;
+
   let session = null;
   try {
     session = await getSession();
   } catch {
-    // Allow landing page to render cleanly even before Supabase env/migrations are ready
-    session = null;
+    // Retry once on transient cold-start hiccup before falling back to landing page
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    try {
+      session = await getSession();
+    } catch {
+      session = null;
+    }
   }
 
   if (session) {
-    redirect('/dashboard');
+    redirect(rawNext && isSafeInternalPath(rawNext) ? rawNext : '/dashboard');
   }
-
-  const sp = await searchParams;
-  const rawNext = typeof sp.next === 'string' ? sp.next : undefined;
-  const rawError = typeof sp.error === 'string' ? sp.error : undefined;
 
   const loginHref =
     rawNext && isSafeInternalPath(rawNext)

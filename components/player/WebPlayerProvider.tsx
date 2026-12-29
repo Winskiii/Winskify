@@ -88,6 +88,7 @@ export interface WebPlayerContextValue {
   deviceId: string | null;
   errorMessage: string | null;
   activateWebPlayer: () => void;
+  ensureWebPlayerReady: () => Promise<string | null>;
   disconnectWebPlayer: () => void;
 }
 
@@ -96,6 +97,7 @@ const WebPlayerContext = createContext<WebPlayerContextValue>({
   deviceId: null,
   errorMessage: null,
   activateWebPlayer: () => undefined,
+  ensureWebPlayerReady: async () => null,
   disconnectWebPlayer: () => undefined,
 });
 
@@ -104,6 +106,7 @@ export function useWebPlayer(): WebPlayerContextValue {
 }
 
 const SDK_SCRIPT_SRC = 'https://sdk.scdn.co/spotify-player.js';
+const READY_WAIT_TIMEOUT_MS = 9_000;
 
 function mapSdkStateToPlaybackDto(
   sdkState: SpotifySdkPlaybackState,
@@ -191,11 +194,18 @@ export interface WebPlayerProviderProps {
 }
 
 /**
- * Lazy-loads the Spotify Web Playback SDK strictly on user click inside DevicePicker.
+ * Auto-connects the Spotify Web Playback SDK on page load/reload and unlocks the browser
+ * audio element automatically on the first user click/keydown anywhere in the app.
  * Keeps the SDK access token strictly in closure memory (never localStorage/sessionStorage).
  */
 export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
-  const { isPremium, markNonPremium, setSdkState, registerSdkController } = usePlayerRuntime();
+  const {
+    isPremium,
+    markNonPremium,
+    setSdkState,
+    registerSdkController,
+    registerSdkLifecycle,
+  } = usePlayerRuntime();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
@@ -205,8 +215,29 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
 
   const playerRef = useRef<SpotifySdkPlayer | null>(null);
   const deviceIdRef = useRef<string | null>(null);
+  const connectingRef = useRef(false);
+  const explicitTransferPlayRef = useRef(false);
+  const elementActivatedRef = useRef(false);
   const authRetriedRef = useRef(false);
   const mountedRef = useRef(true);
+  const readyWaitersRef = useRef<Array<(id: string | null) => void>>([]);
+
+  const flushReadyWaiters = useCallback((resolvedId: string | null) => {
+    const waiters = readyWaitersRef.current.splice(0, readyWaitersRef.current.length);
+    for (const resolve of waiters) {
+      resolve(resolvedId);
+    }
+  }, []);
+
+  const activateElementSafe = useCallback(() => {
+    if (!playerRef.current) return;
+    try {
+      void playerRef.current.activateElement?.();
+      elementActivatedRef.current = true;
+    } catch {
+      // ignore if browser blocks prior to gesture
+    }
+  }, []);
 
   const disconnectWebPlayer = useCallback(() => {
     if (playerRef.current) {
@@ -217,12 +248,15 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
       }
       playerRef.current = null;
     }
+    connectingRef.current = false;
+    elementActivatedRef.current = false;
     deviceIdRef.current = null;
     setDeviceId(null);
     setStatus('idle');
+    flushReadyWaiters(null);
     registerSdkController(null);
     setSdkState(false, null);
-  }, [registerSdkController, setSdkState]);
+  }, [flushReadyWaiters, registerSdkController, setSdkState]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -236,13 +270,17 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
         }
         playerRef.current = null;
       }
+      connectingRef.current = false;
+      flushReadyWaiters(null);
       registerSdkController(null);
+      registerSdkLifecycle(null);
       setSdkState(false, null);
     };
-  }, [registerSdkController, setSdkState]);
+  }, [flushReadyWaiters, registerSdkController, registerSdkLifecycle, setSdkState]);
 
   const initializePlayer = useCallback(() => {
     if (typeof window === 'undefined' || !window.Spotify) return;
+    if (playerRef.current) return;
 
     // Closure-scoped memory-only token cache (NEVER persisted to storage)
     let memoryToken: string | null = null;
@@ -263,24 +301,25 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
 
     const player = new window.Spotify.Player({
       name: 'Winskify Web Player',
-      volume: 0.5,
+      volume: 0.7,
       getOAuthToken: (cb) => {
         void fetchSdkToken(authRetriedRef.current)
           .then((token) => cb(token))
           .catch(() => {
             if (mountedRef.current) {
+              connectingRef.current = false;
               setStatus('error');
               setErrorMessage('could not authorize web player.');
+              flushReadyWaiters(null);
             }
           });
       },
     });
 
-    // Must be called inside or synchronously chained from the user gesture when supported
     try {
       void player.activateElement?.();
     } catch {
-      // ignore if browser blocks prior to ready
+      // will re-activate on first user click/keydown
     }
 
     player.addListener('ready', (payload) => {
@@ -293,11 +332,13 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
           : null;
       if (!id || !mountedRef.current) return;
 
+      connectingRef.current = false;
       authRetriedRef.current = false;
       deviceIdRef.current = id;
       setDeviceId(id);
       setStatus('ready');
       setErrorMessage(null);
+
       registerSdkController({
         pause: () => player.pause(),
         resume: () => player.resume(),
@@ -306,23 +347,50 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
         seek: (positionMs) => player.seek(positionMs),
         setVolume: (volume) => player.setVolume(volume),
       });
-      setSdkState(true, id);
 
-      void apiFetch('/api/player/action', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'transfer', deviceId: id, play: true }),
-      })
-        .then(() => {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.player.devices() });
-          showToast('switched to Winskify Web Player');
+      const currentPlayback = queryClient.getQueryData<PlaybackStateDto | null>(
+        queryKeys.player.state()
+      );
+      const shouldStartPlaying = explicitTransferPlayRef.current;
+      explicitTransferPlayRef.current = false;
+
+      // Keep SDK deviceId registered immediately; mark active when nothing else is playing
+      const otherDevicePlaying = Boolean(
+        currentPlayback?.isPlaying &&
+          currentPlayback.device?.id &&
+          currentPlayback.device.id !== id
+      );
+      setSdkState(shouldStartPlaying || !otherDevicePlaying, id);
+      flushReadyWaiters(id);
+
+      // Silently register as the active Spotify Connect device when no other device is playing
+      if (shouldStartPlaying || !otherDevicePlaying) {
+        void apiFetch('/api/player/action', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'transfer',
+            deviceId: id,
+            play: shouldStartPlaying,
+          }),
         })
-        .catch(() => {
-          showToast('web player ready — select play to start');
-        });
+          .then(() => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.player.devices() });
+            if (shouldStartPlaying) {
+              showToast('switched to Winskify Web Player');
+            }
+          })
+          .catch(() => {
+            // Silent background transfer may return 204/404 if nothing is queued yet — harmless
+          });
+      }
     });
 
     player.addListener('not_ready', () => {
       if (!mountedRef.current) return;
+      connectingRef.current = false;
+      deviceIdRef.current = null;
+      setDeviceId(null);
+      setStatus('idle');
       registerSdkController(null);
       setSdkState(false, null);
     });
@@ -330,7 +398,7 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
     player.addListener('player_state_changed', (payload) => {
       if (!mountedRef.current || !deviceIdRef.current) return;
       if (!payload || typeof payload !== 'object') {
-        // Playback transferred away from this browser
+        // Playback transferred away from this browser (keep deviceId ready for auto-reconnect)
         setSdkState(false, deviceIdRef.current);
         void queryClient.invalidateQueries({ queryKey: queryKeys.player.state() });
         return;
@@ -349,21 +417,20 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
         void player
           .getVolume()
           .then((vol) => applyState(Math.round(vol * 100)))
-          .catch(() => applyState(50));
+          .catch(() => applyState(70));
       } else {
-        applyState(50);
+        applyState(70);
       }
     });
 
     player.addListener('initialization_error', () => {
       if (!mountedRef.current) return;
+      connectingRef.current = false;
+      playerRef.current = null;
       setStatus('error');
       setErrorMessage('this browser does not support spotify web playback.');
       setSdkState(false, null);
-      showToast({
-        message: 'this browser does not support spotify web playback.',
-        variant: 'warning',
-      });
+      flushReadyWaiters(null);
     });
 
     player.addListener('authentication_error', () => {
@@ -375,77 +442,40 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
         void player.connect();
         return;
       }
+      connectingRef.current = false;
       setStatus('error');
       setErrorMessage('web player authentication failed.');
       setSdkState(false, null);
-      showToast({
-        message: 'web player authentication failed. reconnect spotify.',
-        variant: 'warning',
-      });
+      flushReadyWaiters(null);
     });
 
     player.addListener('account_error', () => {
       if (!mountedRef.current) return;
+      connectingRef.current = false;
       markNonPremium();
       setStatus('error');
       setErrorMessage('playback control needs spotify premium.');
       setSdkState(false, null);
-      showToast({
-        message: 'playback control needs spotify premium.',
-        variant: 'warning',
-      });
+      flushReadyWaiters(null);
     });
 
     player.addListener('playback_error', () => {
       if (!mountedRef.current) return;
-      showToast({
-        message: 'web playback failed. try another device.',
-        variant: 'warning',
-      });
+      // Silently ignore transient DRM / autoplay warm-up errors; next user click retries cleanly
     });
 
     playerRef.current = player;
     void player.connect();
-  }, [markNonPremium, queryClient, registerSdkController, setSdkState, showToast]);
+  }, [flushReadyWaiters, markNonPremium, queryClient, registerSdkController, setSdkState, showToast]);
 
-  const activateWebPlayer = useCallback(() => {
-    if (!isPremium) {
-      showToast({
-        message: 'playback control needs spotify premium.',
-        variant: 'warning',
-      });
-      return;
-    }
+  const startSdkConnection = useCallback(() => {
+    if (!isPremium || typeof window === 'undefined') return;
+    if (deviceIdRef.current && playerRef.current) return;
+    if (connectingRef.current) return;
 
-    // If player already exists, call activateElement inside this click gesture & transfer
-    if (playerRef.current && deviceIdRef.current) {
-      try {
-        void playerRef.current.activateElement?.();
-      } catch {
-        // ignore
-      }
-      void apiFetch('/api/player/action', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'transfer',
-          deviceId: deviceIdRef.current,
-          play: true,
-        }),
-      })
-        .then(() => {
-          setSdkState(true, deviceIdRef.current);
-          showToast('switched to Winskify Web Player');
-        })
-        .catch((err) => {
-          showToast({ message: humanizeApiError(err), variant: 'warning' });
-        });
-      return;
-    }
-
+    connectingRef.current = true;
     setStatus('loading');
     setErrorMessage(null);
-
-    if (typeof window === 'undefined') return;
 
     if (window.Spotify) {
       initializePlayer();
@@ -468,17 +498,106 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
       }
       script.onerror = () => {
         if (mountedRef.current) {
+          connectingRef.current = false;
           setStatus('error');
           setErrorMessage('could not load spotify web playback sdk.');
-          showToast({
-            message: 'could not load spotify web playback sdk.',
-            variant: 'warning',
-          });
+          flushReadyWaiters(null);
         }
       };
       document.head.appendChild(script);
     }
-  }, [initializePlayer, isPremium, nonce, setSdkState, showToast]);
+  }, [flushReadyWaiters, initializePlayer, isPremium, nonce]);
+
+  const ensureWebPlayerReady = useCallback(async (): Promise<string | null> => {
+    if (!isPremium || typeof window === 'undefined') return null;
+    if (deviceIdRef.current && playerRef.current) {
+      activateElementSafe();
+      return deviceIdRef.current;
+    }
+
+    return new Promise<string | null>((resolve) => {
+      let settled = false;
+      const done = (id: string | null) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(id);
+      };
+
+      const timer = window.setTimeout(() => done(deviceIdRef.current), READY_WAIT_TIMEOUT_MS);
+      readyWaitersRef.current.push(done);
+      startSdkConnection();
+    });
+  }, [activateElementSafe, isPremium, startSdkConnection]);
+
+  const activateWebPlayer = useCallback(() => {
+    if (!isPremium) {
+      showToast({
+        message: 'playback control needs spotify premium.',
+        variant: 'warning',
+      });
+      return;
+    }
+
+    if (playerRef.current && deviceIdRef.current) {
+      activateElementSafe();
+      void apiFetch('/api/player/action', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'transfer',
+          deviceId: deviceIdRef.current,
+          play: true,
+        }),
+      })
+        .then(() => {
+          setSdkState(true, deviceIdRef.current);
+          showToast('switched to Winskify Web Player');
+        })
+        .catch((err) => {
+          showToast({ message: humanizeApiError(err), variant: 'warning' });
+        });
+      return;
+    }
+
+    explicitTransferPlayRef.current = true;
+    startSdkConnection();
+  }, [activateElementSafe, isPremium, setSdkState, showToast, startSdkConnection]);
+
+  // Register lifecycle actions for usePlayerAction auto-recovery
+  useEffect(() => {
+    registerSdkLifecycle({
+      ensureReady: ensureWebPlayerReady,
+      activateElement: activateElementSafe,
+    });
+    return () => registerSdkLifecycle(null);
+  }, [activateElementSafe, ensureWebPlayerReady, registerSdkLifecycle]);
+
+  // Auto-connect Web Playback SDK immediately on mount / page reload for Premium users
+  useEffect(() => {
+    if (!isPremium || typeof window === 'undefined') return;
+    startSdkConnection();
+  }, [isPremium, startSdkConnection]);
+
+  // Unlock browser audio element & retry connection automatically on ANY click or keydown
+  useEffect(() => {
+    if (!isPremium || typeof window === 'undefined') return;
+
+    const handleUserGesture = () => {
+      if (playerRef.current && !elementActivatedRef.current) {
+        activateElementSafe();
+      }
+      if (!deviceIdRef.current && !connectingRef.current) {
+        startSdkConnection();
+      }
+    };
+
+    window.addEventListener('pointerdown', handleUserGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', handleUserGesture, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleUserGesture, { capture: true });
+      window.removeEventListener('keydown', handleUserGesture, { capture: true });
+    };
+  }, [activateElementSafe, isPremium, startSdkConnection]);
 
   const value = useMemo<WebPlayerContextValue>(
     () => ({
@@ -486,9 +605,10 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
       deviceId,
       errorMessage,
       activateWebPlayer,
+      ensureWebPlayerReady,
       disconnectWebPlayer,
     }),
-    [status, deviceId, errorMessage, activateWebPlayer, disconnectWebPlayer]
+    [status, deviceId, errorMessage, activateWebPlayer, ensureWebPlayerReady, disconnectWebPlayer]
   );
 
   return <WebPlayerContext.Provider value={value}>{children}</WebPlayerContext.Provider>;
