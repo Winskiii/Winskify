@@ -24,16 +24,26 @@ function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: num
   return `${out}…`;
 }
 
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 /**
- * Generates and downloads a 1080×1920 teenage-engineering-style Listening Spec Card PNG
+ * Generates and downloads a 1080×1920 Listening Spec Card PNG
  * purely on the client canvas (zero external requests, zero PII).
  */
-export function downloadListeningSpecCard({
+export async function downloadListeningSpecCard({
   range,
   tracks,
   artists,
   genres,
-}: SpecCardInput): void {
+}: SpecCardInput): Promise<void> {
   const width = 1080;
   const height = 1920;
   const canvas = document.createElement('canvas');
@@ -41,6 +51,8 @@ export function downloadListeningSpecCard({
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  const logoImg = await loadImage('/brand/winskify-logo.png');
 
   // Base Canvas Mist
   ctx.fillStyle = '#f6f8f7';
@@ -50,14 +62,18 @@ export function downloadListeningSpecCard({
   ctx.fillStyle = '#0f0e12';
   ctx.fillRect(0, 0, width, 420);
 
-  // Amber industrial square indicator
-  ctx.fillStyle = '#f0a800';
-  ctx.fillRect(72, 76, 18, 18);
+  // Winskify logo mark
+  if (logoImg) {
+    ctx.drawImage(logoImg, 72, 62, 46, 46);
+  } else {
+    ctx.fillStyle = '#f0a800';
+    ctx.fillRect(72, 76, 18, 18);
+  }
 
   // Brand header
   ctx.fillStyle = '#f6f8f7';
   ctx.font = '500 32px Inter, system-ui, sans-serif';
-  ctx.fillText('Winskify', 106, 97);
+  ctx.fillText('Winskify', logoImg ? 132 : 106, 97);
 
   ctx.fillStyle = '#b8b8c0';
   ctx.font = '400 22px ui-monospace, monospace';

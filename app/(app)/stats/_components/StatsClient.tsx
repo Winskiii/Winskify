@@ -332,7 +332,7 @@ export function StatsClient({
             ).then((r) => r.items),
       ]);
 
-      downloadListeningSpecCard({
+      await downloadListeningSpecCard({
         range,
         tracks: tracksData,
         artists: artistsData,

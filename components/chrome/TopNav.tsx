@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -74,11 +75,17 @@ export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps
       <div className="max-w-[1200px] mx-auto h-full px-[15px] md:px-[33px] lg:px-[66px] flex items-center justify-between gap-[15px]">
         <Link
           href={resolvedWordmarkHref}
-          className="group inline-flex items-center gap-2.5 text-[19px] sm:text-[22px] leading-[1.15] font-medium text-ink-black tracking-[-0.02em] shrink-0 whitespace-nowrap transition-opacity duration-[120ms] ease-linear hover:opacity-80"
+          className="group inline-flex items-center gap-2.5 text-[19px] sm:text-[22px] leading-[1.15] font-medium text-ink-black tracking-[-0.02em] shrink-0 whitespace-nowrap transition-opacity duration-[120ms] ease-linear hover:opacity-85"
         >
-          <span
-            className="inline-block w-[9px] h-[9px] bg-amber shrink-0 transition-transform duration-[120ms] ease-linear group-hover:scale-125"
+          <Image
+            src="/brand/winskify-logo.png"
+            alt=""
+            width={26}
+            height={26}
+            unoptimized
+            priority
             aria-hidden="true"
+            className="w-[26px] h-[26px] shrink-0 transition-transform duration-[150ms] ease-out group-hover:scale-110"
           />
           <span>Winskify</span>
         </Link>

@@ -179,8 +179,16 @@ export default async function LandingPage({ searchParams }: LandingPageProps) {
             <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-[33px] lg:gap-[44px] items-center">
               {/* Left editorial column */}
               <div className="flex flex-col items-start">
-                <div className="inline-flex items-center gap-2.5 px-2.5 py-1 border border-canvas-mist/20 mb-[22px]">
-                  <span className="inline-block w-[6px] h-[6px] bg-amber" aria-hidden="true" />
+                <div className="inline-flex items-center gap-2.5 px-2.5 py-1 rounded-[5px] border border-canvas-mist/20 mb-[22px]">
+                  <Image
+                    src="/brand/winskify-logo.png"
+                    alt=""
+                    width={15}
+                    height={15}
+                    unoptimized
+                    aria-hidden="true"
+                    className="w-[15px] h-[15px] shrink-0"
+                  />
                   <span className="mono-label text-canvas-mist">
                     WINSKIFY · SPOTIFY PERSONAL TIER
                   </span>
@@ -240,7 +248,15 @@ export default async function LandingPage({ searchParams }: LandingPageProps) {
                 {/* Top hardware header bar */}
                 <div className="flex items-center justify-between border-b border-canvas-mist/15 pb-3">
                   <div className="flex items-center gap-2">
-                    <span className="inline-block w-[7px] h-[7px] bg-amber" />
+                    <Image
+                      src="/brand/winskify-logo.png"
+                      alt=""
+                      width={18}
+                      height={18}
+                      unoptimized
+                      aria-hidden="true"
+                      className="w-[18px] h-[18px] shrink-0"
+                    />
                     <span className="mono-label text-canvas-mist">DECK 01 · READY</span>
                   </div>
                   <Image

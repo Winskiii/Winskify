@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { SpotifyAttribution } from '@/components/chrome/SpotifyAttribution';
 
@@ -28,6 +29,21 @@ export function Footer({
           aria-label="footer"
           className="flex flex-wrap items-center gap-x-[15px] gap-y-1 text-[12px] leading-[1.4] font-normal text-canvas-mist"
         >
+          <span className="inline-flex items-center gap-1.5 font-medium text-canvas-mist">
+            <Image
+              src="/brand/winskify-logo.png"
+              alt=""
+              width={16}
+              height={16}
+              unoptimized
+              aria-hidden="true"
+              className="w-[16px] h-[16px] shrink-0"
+            />
+            <span>Winskify</span>
+          </span>
+          <span aria-hidden="true" className="text-graphite">
+            ·
+          </span>
           <Link href="/settings" className="hover:underline underline-offset-4">
             privacy
           </Link>
