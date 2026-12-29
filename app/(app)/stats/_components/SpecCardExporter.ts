@@ -178,7 +178,11 @@ export async function downloadListeningSpecCard({
   ctx.font = '400 22px ui-monospace, monospace';
   ctx.fillText('WINSKIFY · SPOTIFY LISTENING CONSOLE', margin, height - 52);
   ctx.fillStyle = '#b8b8c0';
-  const rightTag = 'SPOTIFY-WJS.VERCEL.APP';
+  const rightTag =
+    (typeof window !== 'undefined' && window.location.host
+      ? window.location.host
+      : 'winskify.vercel.app'
+    ).toUpperCase();
   ctx.fillText(rightTag, width - margin - ctx.measureText(rightTag).width, height - 52);
 
   const link = document.createElement('a');

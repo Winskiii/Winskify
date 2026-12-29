@@ -15,7 +15,7 @@ export interface FooterProps {
  */
 export function Footer({
   withTransportBar = false,
-  githubUrl = 'https://github.com/Winskiii/Spotify',
+  githubUrl = 'https://github.com/Winskiii/Winskify',
 }: FooterProps) {
   return (
     <footer

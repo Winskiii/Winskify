@@ -103,7 +103,7 @@ async function fetchFromLrcLib(params: {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'Winskify/1.0 (https://spotify-wjs.vercel.app)',
+        'User-Agent': 'Winskify/1.0 (https://winskify.vercel.app)',
       },
       cache: 'no-store',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -131,7 +131,7 @@ async function fetchFromLrcLib(params: {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'Winskify/1.0 (https://spotify-wjs.vercel.app)',
+        'User-Agent': 'Winskify/1.0 (https://winskify.vercel.app)',
       },
       cache: 'no-store',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
