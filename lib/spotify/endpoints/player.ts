@@ -153,11 +153,13 @@ export async function getQueue(userId: string): Promise<QueueDto> {
   return mapQueue(raw);
 }
 
-export async function executePlayerAction(
+async function dispatchPlayerAction(
   userId: string,
-  rawInput: PlayerActionInput
+  input: PlayerActionInput,
+  overrideDeviceId?: string
 ): Promise<void> {
-  const input = playerActionSchema.parse(rawInput);
+  const targetDeviceId =
+    overrideDeviceId ?? ('deviceId' in input ? input.deviceId : undefined);
 
   switch (input.action) {
     case 'play': {
@@ -169,7 +171,7 @@ export async function executePlayerAction(
 
       await spotifyFetch<null>(userId, '/me/player/play', {
         method: 'PUT',
-        query: { device_id: input.deviceId },
+        query: { device_id: targetDeviceId },
         body: Object.keys(body).length > 0 ? body : undefined,
         isPlayerEndpoint: true,
       });
@@ -179,7 +181,7 @@ export async function executePlayerAction(
     case 'pause': {
       await spotifyFetch<null>(userId, '/me/player/pause', {
         method: 'PUT',
-        query: { device_id: input.deviceId },
+        query: { device_id: targetDeviceId },
         isPlayerEndpoint: true,
       });
       return;
@@ -188,7 +190,7 @@ export async function executePlayerAction(
     case 'next': {
       await spotifyFetch<null>(userId, '/me/player/next', {
         method: 'POST',
-        query: { device_id: input.deviceId },
+        query: { device_id: targetDeviceId },
         isPlayerEndpoint: true,
       });
       return;
@@ -197,7 +199,7 @@ export async function executePlayerAction(
     case 'previous': {
       await spotifyFetch<null>(userId, '/me/player/previous', {
         method: 'POST',
-        query: { device_id: input.deviceId },
+        query: { device_id: targetDeviceId },
         isPlayerEndpoint: true,
       });
       return;
@@ -208,7 +210,7 @@ export async function executePlayerAction(
         method: 'PUT',
         query: {
           position_ms: input.positionMs,
-          device_id: input.deviceId,
+          device_id: targetDeviceId,
         },
         isPlayerEndpoint: true,
       });
@@ -220,7 +222,7 @@ export async function executePlayerAction(
         method: 'PUT',
         query: {
           volume_percent: input.volumePercent,
-          device_id: input.deviceId,
+          device_id: targetDeviceId,
         },
         isPlayerEndpoint: true,
       });
@@ -232,7 +234,7 @@ export async function executePlayerAction(
         method: 'PUT',
         query: {
           state: input.state,
-          device_id: input.deviceId,
+          device_id: targetDeviceId,
         },
         isPlayerEndpoint: true,
       });
@@ -244,7 +246,7 @@ export async function executePlayerAction(
         method: 'PUT',
         query: {
           state: input.state,
-          device_id: input.deviceId,
+          device_id: targetDeviceId,
         },
         isPlayerEndpoint: true,
       });
@@ -268,12 +270,43 @@ export async function executePlayerAction(
         method: 'POST',
         query: {
           uri: input.uri,
-          device_id: input.deviceId,
+          device_id: targetDeviceId,
         },
         capability: 'queue',
         isPlayerEndpoint: true,
       });
       return;
     }
+  }
+}
+
+export async function executePlayerAction(
+  userId: string,
+  rawInput: PlayerActionInput
+): Promise<void> {
+  const input = playerActionSchema.parse(rawInput);
+
+  try {
+    await dispatchPlayerAction(userId, input);
+  } catch (err) {
+    // Auto-recover from transient 404 "no active device" when no explicit deviceId was sent:
+    // look up available devices once and target the active (or first non-restricted) device.
+    const explicitDeviceId = 'deviceId' in input ? input.deviceId : undefined;
+    if (
+      err instanceof SpotifyApiError &&
+      err.code === 'no_active_device' &&
+      !explicitDeviceId &&
+      input.action !== 'transfer'
+    ) {
+      const { devices } = await getDevices(userId).catch(() => ({ devices: [] as DeviceDto[] }));
+      const fallback =
+        devices.find((d) => d.isActive && !d.isRestricted && d.id) ??
+        devices.find((d) => !d.isRestricted && d.id);
+      if (fallback?.id) {
+        await dispatchPlayerAction(userId, input, fallback.id);
+        return;
+      }
+    }
+    throw err;
   }
 }

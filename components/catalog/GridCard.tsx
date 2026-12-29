@@ -85,9 +85,12 @@ export function GridCard({
         {onPlay ? (
           <button
             type="button"
-            onClick={onPlay}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPlay();
+            }}
             aria-label={playAriaLabel ?? `play ${title}`}
-            className="absolute bottom-0 left-0 w-[33px] h-[33px] bg-ink-black text-canvas-mist inline-flex items-center justify-center opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 transition-opacity duration-[120ms] ease-linear cursor-pointer"
+            className="absolute bottom-0 left-0 z-10 w-[33px] h-[33px] bg-ink-black text-canvas-mist inline-flex items-center justify-center opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 transition-opacity duration-[120ms] ease-linear cursor-pointer"
           >
             <Icon name="play" size={14} filled />
           </button>

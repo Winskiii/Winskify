@@ -25,6 +25,10 @@ export interface ItemActionMenuProps {
   spotifyUrl: string | null | undefined;
   /** Optional context URI (e.g. album or playlist) for playing the track in context. */
   contextUri?: string;
+  /** Optional 0-based track position inside contextUri (supports local tracks in playlists). */
+  contextPosition?: number;
+  /** True for Spotify local files (`spotify:local:...`) which cannot be saved/queued/opened via web URL. */
+  isLocal?: boolean;
   /** Optional explicit initial following state (for artist/playlist). */
   initialFollowing?: boolean;
   /** Optional handler to remove item from an editable playlist. */
@@ -44,6 +48,8 @@ export function ItemActionMenu({
   uri,
   spotifyUrl,
   contextUri,
+  contextPosition,
+  isLocal = false,
   initialFollowing = false,
   onRemoveFromPlaylist,
   existingPlaylistIds,
@@ -60,14 +66,15 @@ export function ItemActionMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const canSaveToLibrary =
-    itemType === 'track' ||
-    itemType === 'album' ||
-    itemType === 'show' ||
-    itemType === 'episode' ||
-    itemType === 'audiobook';
-  const canQueue = itemType === 'track' || itemType === 'episode';
-  const canAddToPlaylist = itemType === 'track' || itemType === 'episode';
-  const canFollow = itemType === 'artist' || itemType === 'playlist';
+    !isLocal &&
+    (itemType === 'track' ||
+      itemType === 'album' ||
+      itemType === 'show' ||
+      itemType === 'episode' ||
+      itemType === 'audiobook');
+  const canQueue = !isLocal && (itemType === 'track' || itemType === 'episode');
+  const canAddToPlaylist = !isLocal && (itemType === 'track' || itemType === 'episode');
+  const canFollow = !isLocal && (itemType === 'artist' || itemType === 'playlist');
 
   const { isSaved } = useIsSaved(uri, { enabled: open && canSaveToLibrary });
   const safeSpotifyUrl = isSafeSpotifyUrl(spotifyUrl) ? spotifyUrl : null;
@@ -99,9 +106,11 @@ export function ItemActionMenu({
     setOpen(false);
     if (!isPremium) return;
     if (itemType === 'track' || itemType === 'episode') {
-      if (contextUri) {
+      if (contextUri && contextPosition !== undefined) {
+        mutatePlayerAction({ action: 'play', contextUri, offset: { position: contextPosition } });
+      } else if (contextUri && !isLocal) {
         mutatePlayerAction({ action: 'play', contextUri, offset: { uri } });
-      } else {
+      } else if (!isLocal) {
         mutatePlayerAction({ action: 'play', uris: [uri] });
       }
     } else {

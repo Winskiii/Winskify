@@ -81,29 +81,50 @@ export function getEnv(): AppEnv {
 
   const allowFallback = isNonProdFallbackAllowed();
 
+  const trimEnv = (val: string | undefined): string | undefined => {
+    const trimmed = val?.trim();
+    return trimmed && trimmed.length > 0 ? trimmed : undefined;
+  };
+
   const raw: Record<string, string | undefined> = {
     NODE_ENV: nodeEnv,
-    SPOTIFY_CLIENT_ID: process.env.SPOTIFY_CLIENT_ID || (allowFallback ? TEST_DEFAULTS.SPOTIFY_CLIENT_ID : undefined),
+    SPOTIFY_CLIENT_ID:
+      trimEnv(process.env.SPOTIFY_CLIENT_ID) ??
+      (allowFallback ? TEST_DEFAULTS.SPOTIFY_CLIENT_ID : undefined),
     SPOTIFY_CLIENT_SECRET:
-      process.env.SPOTIFY_CLIENT_SECRET || (allowFallback ? TEST_DEFAULTS.SPOTIFY_CLIENT_SECRET : undefined),
+      trimEnv(process.env.SPOTIFY_CLIENT_SECRET) ??
+      (allowFallback ? TEST_DEFAULTS.SPOTIFY_CLIENT_SECRET : undefined),
     SPOTIFY_REDIRECT_URI:
-      process.env.SPOTIFY_REDIRECT_URI || (allowFallback ? TEST_DEFAULTS.SPOTIFY_REDIRECT_URI : undefined),
+      trimEnv(process.env.SPOTIFY_REDIRECT_URI) ??
+      (allowFallback ? TEST_DEFAULTS.SPOTIFY_REDIRECT_URI : undefined),
     ALLOWED_SPOTIFY_USER_IDS:
-      process.env.ALLOWED_SPOTIFY_USER_IDS || (allowFallback ? TEST_DEFAULTS.ALLOWED_SPOTIFY_USER_IDS : undefined),
-    TOKEN_ENC_KEY: process.env.TOKEN_ENC_KEY || (allowFallback ? TEST_DEFAULTS.TOKEN_ENC_KEY : undefined),
-    TOKEN_ENC_KEY_PREVIOUS: process.env.TOKEN_ENC_KEY_PREVIOUS || undefined,
-    IP_HASH_SALT: process.env.IP_HASH_SALT || (allowFallback ? TEST_DEFAULTS.IP_HASH_SALT : undefined),
-    SUPABASE_URL: process.env.SUPABASE_URL || (allowFallback ? TEST_DEFAULTS.SUPABASE_URL : undefined),
+      trimEnv(process.env.ALLOWED_SPOTIFY_USER_IDS) ??
+      (allowFallback ? TEST_DEFAULTS.ALLOWED_SPOTIFY_USER_IDS : undefined),
+    TOKEN_ENC_KEY:
+      trimEnv(process.env.TOKEN_ENC_KEY) ??
+      (allowFallback ? TEST_DEFAULTS.TOKEN_ENC_KEY : undefined),
+    TOKEN_ENC_KEY_PREVIOUS: trimEnv(process.env.TOKEN_ENC_KEY_PREVIOUS),
+    IP_HASH_SALT:
+      trimEnv(process.env.IP_HASH_SALT) ??
+      (allowFallback ? TEST_DEFAULTS.IP_HASH_SALT : undefined),
+    SUPABASE_URL:
+      trimEnv(process.env.SUPABASE_URL) ??
+      (allowFallback ? TEST_DEFAULTS.SUPABASE_URL : undefined),
     SUPABASE_SERVICE_ROLE_KEY:
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      trimEnv(process.env.SUPABASE_SERVICE_ROLE_KEY) ??
       (allowFallback ? TEST_DEFAULTS.SUPABASE_SERVICE_ROLE_KEY : undefined),
-    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL || undefined,
-    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN || undefined,
-    CRON_SECRET: process.env.CRON_SECRET || (allowFallback ? TEST_DEFAULTS.CRON_SECRET : undefined),
+    UPSTASH_REDIS_REST_URL:
+      trimEnv(process.env.UPSTASH_REDIS_REST_URL) ?? trimEnv(process.env.KV_REST_API_URL),
+    UPSTASH_REDIS_REST_TOKEN:
+      trimEnv(process.env.UPSTASH_REDIS_REST_TOKEN) ?? trimEnv(process.env.KV_REST_API_TOKEN),
+    CRON_SECRET:
+      trimEnv(process.env.CRON_SECRET) ??
+      (allowFallback ? TEST_DEFAULTS.CRON_SECRET : undefined),
     NEXT_PUBLIC_SITE_URL:
-      process.env.NEXT_PUBLIC_SITE_URL || (allowFallback ? TEST_DEFAULTS.NEXT_PUBLIC_SITE_URL : undefined),
-    SPOTIFY_EXTRA_SCOPES: process.env.SPOTIFY_EXTRA_SCOPES || undefined,
-    MOCK_SPOTIFY: process.env.MOCK_SPOTIFY || undefined,
+      trimEnv(process.env.NEXT_PUBLIC_SITE_URL) ??
+      (allowFallback ? TEST_DEFAULTS.NEXT_PUBLIC_SITE_URL : undefined),
+    SPOTIFY_EXTRA_SCOPES: trimEnv(process.env.SPOTIFY_EXTRA_SCOPES),
+    MOCK_SPOTIFY: trimEnv(process.env.MOCK_SPOTIFY),
   };
 
   const parsed = envSchema.safeParse(raw);

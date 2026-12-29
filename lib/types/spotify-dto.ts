@@ -103,6 +103,7 @@ export interface TrackDto {
   trackNumber?: number;
   discNumber?: number;
   isPlayable?: boolean;
+  isLocal?: boolean;
   artists: ArtistSummaryDto[];
   album: TrackAlbumSummaryDto;
   popularity?: number;

@@ -41,12 +41,24 @@ export interface PlaylistDetailClientProps {
 function extractTracks(entries: readonly PlaylistItemDto[]): Array<{
   entryIndex: number;
   track: TrackDto;
+  isLocal: boolean;
   addedAt: string | null;
 }> {
-  const result: Array<{ entryIndex: number; track: TrackDto; addedAt: string | null }> = [];
+  const result: Array<{
+    entryIndex: number;
+    track: TrackDto;
+    isLocal: boolean;
+    addedAt: string | null;
+  }> = [];
   entries.forEach((entry, idx) => {
-    if (entry.track && !entry.isLocal) {
-      result.push({ entryIndex: idx, track: entry.track, addedAt: entry.addedAt });
+    if (entry.track) {
+      const isLocal = Boolean(entry.isLocal || entry.track.isLocal);
+      result.push({
+        entryIndex: idx,
+        track: isLocal ? { ...entry.track, isLocal: true } : entry.track,
+        isLocal,
+        addedAt: entry.addedAt,
+      });
     }
   });
   return result;
@@ -57,7 +69,7 @@ export function PlaylistDetailClient({
   decodedDescription,
   initialFollowing,
 }: PlaylistDetailClientProps) {
-  const { isPremium } = usePlayerRuntime();
+  const { isPremium, isSdkActive, setDevicePickerOpen } = usePlayerRuntime();
   const { data: playerState } = usePlayerState();
   const { mutatePlayerAction, mutatePlayerActionAsync } = usePlayerAction();
   const { toggleSaved } = useToggleSaved();
@@ -77,10 +89,33 @@ export function PlaylistDetailClient({
 
   const trackEntries = useMemo(() => extractTracks(items), [items]);
   const trackUris = useMemo(
-    () => trackEntries.map((entry) => entry.track.uri),
+    () => trackEntries.filter((entry) => !entry.isLocal).map((entry) => entry.track.uri),
     [trackEntries]
   );
   const savedMap = useSavedMap(trackUris);
+
+  const handlePlayEntry = useCallback(
+    (entry: { entryIndex: number; isLocal: boolean; track: TrackDto }) => {
+      if (!isPremium) return;
+      if (entry.isLocal && isSdkActive) {
+        showToast({
+          message: 'local files only play on spotify desktop — switch device to play.',
+          variant: 'warning',
+          action: {
+            label: 'devices',
+            onClick: () => setDevicePickerOpen(true),
+          },
+        });
+        return;
+      }
+      mutatePlayerAction({
+        action: 'play',
+        contextUri: detail.uri,
+        offset: { position: entry.entryIndex },
+      });
+    },
+    [detail.uri, isPremium, isSdkActive, mutatePlayerAction, setDevicePickerOpen, showToast]
+  );
 
   const totalDurationMs = useMemo(
     () => trackEntries.reduce((acc, entry) => acc + (entry.track.durationMs || 0), 0),
@@ -406,7 +441,7 @@ export function PlaylistDetailClient({
 
                   return (
                     <div
-                      key={`${entry.track.id}-${entry.entryIndex}`}
+                      key={`${entry.track.id || entry.track.uri}-${entry.entryIndex}`}
                       draggable={!mutating}
                       onDragStart={handleDragStart}
                       onDragOver={handleDragOver}
@@ -435,24 +470,17 @@ export function PlaylistDetailClient({
                         )}
                         timestampIso={entry.addedAt}
                         isSaved={isSaved}
-                        onToggleSave={() =>
-                          toggleSaved({
-                            uri: entry.track.uri,
-                            currentlySaved: isSaved,
-                            label: entry.track.name,
-                          })
-                        }
-                        onPlay={
-                          isPremium
-                            ? () =>
-                                mutatePlayerAction({
-                                  action: 'play',
-                                  uris: trackEntries
-                                    .slice(idx, idx + 100)
-                                    .map((t) => t.track.uri),
+                        onToggleSave={
+                          entry.isLocal
+                            ? undefined
+                            : () =>
+                                toggleSaved({
+                                  uri: entry.track.uri,
+                                  currentlySaved: isSaved,
+                                  label: entry.track.name,
                                 })
-                            : undefined
                         }
+                        onPlay={isPremium ? () => handlePlayEntry(entry) : undefined}
                         canReorder
                         onMoveUp={idx > 0 ? () => void handleReorder(idx, idx - 1) : undefined}
                         onMoveDown={
@@ -467,9 +495,14 @@ export function PlaylistDetailClient({
                             name={entry.track.name}
                             uri={entry.track.uri}
                             spotifyUrl={entry.track.spotifyUrl}
+                            contextUri={detail.uri}
+                            contextPosition={entry.entryIndex}
+                            isLocal={entry.isLocal}
                             existingPlaylistIds={[detail.id]}
-                            onRemoveFromPlaylist={() =>
-                              void handleRemoveTrack(entry.track, entry.entryIndex)
+                            onRemoveFromPlaylist={
+                              entry.isLocal
+                                ? undefined
+                                : () => void handleRemoveTrack(entry.track, entry.entryIndex)
                             }
                           />
                         }
@@ -484,28 +517,22 @@ export function PlaylistDetailClient({
           <TrackList
             currentTrackUri={playerState?.item?.uri ?? null}
             emptyMessage="this playlist has no tracks yet."
-            items={trackEntries.map((entry, idx) => {
+            items={trackEntries.map((entry) => {
               const isSaved = Boolean(savedMap[entry.track.uri]);
               return {
-                key: `${entry.track.id}-${entry.entryIndex}`,
+                key: `${entry.track.id || entry.track.uri}-${entry.entryIndex}`,
                 track: entry.track,
                 timestampIso: entry.addedAt,
                 isSaved,
-                onToggleSave: () =>
-                  toggleSaved({
-                    uri: entry.track.uri,
-                    currentlySaved: isSaved,
-                    label: entry.track.name,
-                  }),
-                onPlay: isPremium
-                  ? () =>
-                      mutatePlayerAction({
-                        action: 'play',
-                        uris: trackEntries
-                          .slice(idx, idx + 100)
-                          .map((t) => t.track.uri),
-                      })
-                  : undefined,
+                onToggleSave: entry.isLocal
+                  ? undefined
+                  : () =>
+                      toggleSaved({
+                        uri: entry.track.uri,
+                        currentlySaved: isSaved,
+                        label: entry.track.name,
+                      }),
+                onPlay: isPremium ? () => handlePlayEntry(entry) : undefined,
                 actionMenu: (
                   <ItemActionMenu
                     itemType="track"
@@ -513,6 +540,9 @@ export function PlaylistDetailClient({
                     name={entry.track.name}
                     uri={entry.track.uri}
                     spotifyUrl={entry.track.spotifyUrl}
+                    contextUri={detail.uri}
+                    contextPosition={entry.entryIndex}
+                    isLocal={entry.isLocal}
                     existingPlaylistIds={[detail.id]}
                   />
                 ),

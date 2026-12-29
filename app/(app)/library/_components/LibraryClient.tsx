@@ -281,13 +281,17 @@ export function LibraryClient({ initialTab, capabilities }: LibraryClientProps) 
                   }
                 },
                 onPlay: isPremium
-                  ? () =>
+                  ? () => {
+                      const playableUris = visibleTracks
+                        .slice(idx, idx + 50)
+                        .filter((item) => !item.isLocal)
+                        .map((item) => item.uri);
+                      if (playableUris.length === 0) return;
                       mutatePlayerAction({
                         action: 'play',
-                        uris: visibleTracks
-                          .slice(idx, idx + 100)
-                          .map((item) => item.uri),
-                      })
+                        uris: playableUris,
+                      });
+                    }
                   : undefined,
                 actionMenu: (
                   <ItemActionMenu

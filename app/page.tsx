@@ -103,7 +103,7 @@ function getErrorNotice(errorCode: string | undefined): string | null {
     case 'state_expired':
       return 'this sign-in link expired. start again.';
     case 'setup_incomplete':
-      return 'database or redis setup is incomplete — run supabase migrations (0001_init.sql & 0002_functions.sql) and fill SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and UPSTASH keys in .env.local.';
+      return 'server environment or database setup is incomplete — verify SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, UPSTASH_REDIS_REST_URL/TOKEN, TOKEN_ENC_KEY (32-byte base64), IP_HASH_SALT, and CRON_SECRET in Vercel / .env.local.';
     case 'token_failed':
     case 'upstream':
       return "spotify didn't answer. try again.";

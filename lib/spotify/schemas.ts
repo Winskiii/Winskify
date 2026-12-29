@@ -88,9 +88,9 @@ export const rawExternalUrlsSchema = z
   .optional();
 
 export const rawArtistSummarySchema = z.object({
-  id: z.string(),
+  id: z.string().nullable().optional(),
   name: z.string(),
-  uri: z.string(),
+  uri: z.string().nullable().optional(),
   external_urls: rawExternalUrlsSchema,
 });
 
@@ -102,9 +102,9 @@ export const rawArtistSchema = rawArtistSummarySchema.extend({
 });
 
 export const rawTrackAlbumSchema = z.object({
-  id: z.string(),
+  id: z.string().nullable().optional(),
   name: z.string(),
-  uri: z.string(),
+  uri: z.string().nullable().optional(),
   external_urls: rawExternalUrlsSchema,
   images: z.array(rawImageSchema).nullable().optional(),
   release_date: z.string().optional(),
@@ -126,6 +126,7 @@ export const rawSimplifiedTrackSchema = z.object({
   track_number: z.number().optional(),
   disc_number: z.number().optional(),
   is_playable: z.boolean().optional(),
+  is_local: z.boolean().optional(),
   artists: z.array(rawArtistSummarySchema).optional(),
   popularity: z.number().optional(),
   type: z.literal('track').optional(),
@@ -403,11 +404,12 @@ export const rawSearchResponseSchema = z.object({
 // ---------------------------------------------------------------------------
 
 export function mapArtistSummary(raw: z.infer<typeof rawArtistSummarySchema>): ArtistSummaryDto {
+  const id = raw.id ?? '';
   return {
-    id: raw.id,
+    id,
     name: raw.name,
-    uri: raw.uri,
-    spotifyUrl: safeSpotifyUrl(raw.external_urls?.spotify, 'artist', raw.id),
+    uri: raw.uri ?? '',
+    spotifyUrl: safeSpotifyUrl(raw.external_urls?.spotify, 'artist', id),
   };
 }
 
@@ -424,22 +426,24 @@ export function mapArtist(raw: z.infer<typeof rawArtistSchema>): ArtistDto {
 export function mapTrackAlbumSummary(
   raw: z.infer<typeof rawTrackAlbumSchema>
 ): TrackAlbumSummaryDto {
+  const id = raw.id ?? '';
   return {
-    id: raw.id,
+    id,
     name: raw.name,
-    uri: raw.uri,
-    spotifyUrl: safeSpotifyUrl(raw.external_urls?.spotify, 'album', raw.id),
+    uri: raw.uri ?? '',
+    spotifyUrl: safeSpotifyUrl(raw.external_urls?.spotify, 'album', id),
     images: filterImages(raw.images),
     releaseDate: raw.release_date,
   };
 }
 
 export function mapAlbumSummary(raw: z.infer<typeof rawAlbumSummarySchema>): AlbumSummaryDto {
+  const id = raw.id ?? '';
   return {
-    id: raw.id,
+    id,
     name: raw.name,
-    uri: raw.uri,
-    spotifyUrl: safeSpotifyUrl(raw.external_urls?.spotify, 'album', raw.id),
+    uri: raw.uri ?? '',
+    spotifyUrl: safeSpotifyUrl(raw.external_urls?.spotify, 'album', id),
     albumType: raw.album_type ?? 'album',
     releaseDate: raw.release_date ?? '',
     totalTracks: raw.total_tracks ?? 0,
@@ -453,6 +457,7 @@ export function mapTrack(
   fallbackAlbum?: TrackAlbumSummaryDto
 ): TrackDto {
   const id = raw.id ?? '';
+  const isLocal = Boolean(raw.is_local) || raw.uri.startsWith('spotify:local:');
   const album: TrackAlbumSummaryDto = raw.album
     ? mapTrackAlbumSummary(raw.album)
     : (fallbackAlbum ?? {
@@ -467,13 +472,14 @@ export function mapTrack(
     id,
     name: raw.name,
     uri: raw.uri,
-    spotifyUrl: safeSpotifyUrl(raw.external_urls?.spotify, 'track', id),
+    spotifyUrl: isLocal ? '' : safeSpotifyUrl(raw.external_urls?.spotify, 'track', id),
     durationMs: raw.duration_ms ?? 0,
     explicit: Boolean(raw.explicit),
     trackNumber: raw.track_number,
     discNumber: raw.disc_number,
     isPlayable: raw.is_playable,
-    artists: (raw.artists ?? []).map(mapArtistSummary),
+    isLocal,
+    artists: (raw.artists ?? []).map(mapArtistSummary).filter((a) => a.name.length > 0),
     album,
     popularity: raw.popularity,
   };
@@ -683,12 +689,14 @@ export function mapPlaylistItem(
     };
   }
 
+  const mappedTrack = mapTrack(payload);
+  const isLocal = Boolean(raw.is_local) || Boolean(mappedTrack.isLocal);
   return {
     addedAt: raw.added_at ?? null,
     addedById: raw.added_by?.id ?? null,
-    isLocal: Boolean(raw.is_local),
+    isLocal,
     itemType: 'track',
-    track: mapTrack(payload),
+    track: { ...mappedTrack, isLocal },
     episode: null,
   };
 }

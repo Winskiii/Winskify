@@ -61,7 +61,8 @@ export function TrackRow({
   actionMenu,
 }: TrackRowProps) {
   const artwork = showArtwork ? getBestImageUrl(track.album.images, 80) : null;
-  const artistNames = getArtistNames(track.artists);
+  const rawArtistNames = getArtistNames(track.artists);
+  const artistNames = rawArtistNames || (track.isLocal ? 'local file' : '');
   const relativeTime = timestampIso ? formatRelativeTime(timestampIso) : '';
 
   const handleRowKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -143,6 +144,15 @@ export function TrackRow({
               {track.name}
             </span>
           )}
+          {track.isLocal ? (
+            <span
+              aria-label="local file"
+              title="local file on your device"
+              className="inline-flex items-center justify-center px-1 h-[15px] border border-graphite-ink text-[9px] leading-none font-normal uppercase text-graphite-ink shrink-0"
+            >
+              LOCAL
+            </span>
+          ) : null}
           {track.explicit ? (
             <span
               aria-label="explicit"
@@ -161,7 +171,7 @@ export function TrackRow({
       {/* Album column (hidden on sm) */}
       {showAlbum ? (
         <div className="hidden md:block w-[22%] min-w-0 shrink-0">
-          {!readOnly && track.album.id ? (
+          {!readOnly && !track.isLocal && track.album.id ? (
             <Link
               href={`/album/${track.album.id}`}
               className="block truncate text-[13px] leading-[1.5] font-thin text-graphite-ink hover:text-ink-black hover:underline underline-offset-4"
@@ -170,7 +180,7 @@ export function TrackRow({
             </Link>
           ) : (
             <p className="truncate text-[13px] leading-[1.5] font-thin text-graphite-ink">
-              {track.album.name}
+              {track.album.name || (track.isLocal ? 'local files' : '')}
             </p>
           )}
         </div>
