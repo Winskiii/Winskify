@@ -18,7 +18,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
       role="status"
       aria-live="polite"
       data-surface="carbon"
-      className="bg-carbon text-canvas-mist border border-canvas-mist/20 px-[15px] py-2.5 flex items-center justify-between gap-[15px] min-w-[240px] max-w-[420px]"
+      className="rounded-[8px] bg-carbon text-canvas-mist border border-canvas-mist/15 shadow-[0_14px_34px_rgba(15,14,18,0.3)] px-[15px] py-2.5 flex items-center justify-between gap-[15px] min-w-[240px] max-w-[420px]"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         {toast.variant === 'warning' ? (

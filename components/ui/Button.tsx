@@ -72,7 +72,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       className={[
-        'inline-flex items-center justify-center gap-2 text-[13px] leading-[1.5] tracking-normal cursor-pointer select-none transition-opacity duration-[120ms] ease-linear disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center gap-2 rounded-[6px] text-[13px] leading-[1.5] tracking-normal cursor-pointer select-none transition-colors duration-[120ms] ease-linear disabled:cursor-not-allowed',
         VARIANT_CLASSES[variant],
         getSizeClasses(variant, size),
         activeUnderline,

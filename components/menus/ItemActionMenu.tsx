@@ -158,14 +158,14 @@ export function ItemActionMenu({
         <div
           role="menu"
           aria-label={`actions for ${name}`}
-          className="absolute right-0 top-[28px] z-40 w-[200px] bg-surface-white border border-ink-black text-ink-black py-1"
+          className="absolute right-0 top-[30px] z-40 w-[216px] rounded-[10px] bg-surface-white border border-steel-gray text-ink-black p-1.5 shadow-[0_16px_38px_rgba(15,14,18,0.16)] flex flex-col gap-0.5"
         >
           {isPremium ? (
             <button
               type="button"
               role="menuitem"
               onClick={handlePlay}
-              className="w-full px-[15px] py-2 text-left text-[13px] leading-[1.5] font-thin hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer"
+              className="w-full px-3 py-2 rounded-[6px] text-left text-[13px] leading-[1.4] font-normal hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer transition-colors"
             >
               <Icon name="play" size={14} />
               <span>play</span>
@@ -177,7 +177,7 @@ export function ItemActionMenu({
               type="button"
               role="menuitem"
               onClick={handleQueue}
-              className="w-full px-[15px] py-2 text-left text-[13px] leading-[1.5] font-thin hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer"
+              className="w-full px-3 py-2 rounded-[6px] text-left text-[13px] leading-[1.4] font-normal hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer transition-colors"
             >
               <Icon name="queue" size={14} />
               <span>add to queue</span>
@@ -189,7 +189,7 @@ export function ItemActionMenu({
               type="button"
               role="menuitem"
               onClick={handleToggleSave}
-              className="w-full px-[15px] py-2 text-left text-[13px] leading-[1.5] font-thin hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer"
+              className="w-full px-3 py-2 rounded-[6px] text-left text-[13px] leading-[1.4] font-normal hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer transition-colors"
             >
               <Icon name="heart" size={14} filled={isSaved} />
               <span>{isSaved ? 'remove from library' : 'save to library'}</span>
@@ -204,7 +204,7 @@ export function ItemActionMenu({
                 setOpen(false);
                 setAddModalOpen(true);
               }}
-              className="w-full px-[15px] py-2 text-left text-[13px] leading-[1.5] font-thin hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer"
+              className="w-full px-3 py-2 rounded-[6px] text-left text-[13px] leading-[1.4] font-normal hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer transition-colors"
             >
               <Icon name="plus" size={14} />
               <span>add to playlist</span>
@@ -216,7 +216,7 @@ export function ItemActionMenu({
               type="button"
               role="menuitem"
               onClick={handleToggleFollow}
-              className="w-full px-[15px] py-2 text-left text-[13px] leading-[1.5] font-thin hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer"
+              className="w-full px-3 py-2 rounded-[6px] text-left text-[13px] leading-[1.4] font-normal hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer transition-colors"
             >
               <Icon name="check" size={14} />
               <span>{following ? 'unfollow' : 'follow'}</span>
@@ -224,40 +224,44 @@ export function ItemActionMenu({
           ) : null}
 
           {onRemoveFromPlaylist ? (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onRemoveFromPlaylist();
-              }}
-              className="w-full px-[15px] py-2 text-left text-[13px] leading-[1.5] font-thin hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer border-t border-steel-gray"
-            >
-              <Icon name="trash" size={14} />
-              <span>remove from playlist</span>
-            </button>
+            <div className="mt-1 pt-1 border-t border-steel-gray">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onRemoveFromPlaylist();
+                }}
+                className="w-full px-3 py-2 rounded-[6px] text-left text-[13px] leading-[1.4] font-normal hover:bg-canvas-mist flex items-center gap-2.5 cursor-pointer transition-colors"
+              >
+                <Icon name="trash" size={14} />
+                <span>remove from playlist</span>
+              </button>
+            </div>
           ) : null}
 
           {safeSpotifyUrl ? (
-            <a
-              href={safeSpotifyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="w-full px-[15px] py-2 text-left text-[13px] leading-[1.5] font-thin text-link hover:bg-canvas-mist hover:underline underline-offset-4 flex items-center gap-2.5 border-t border-steel-gray"
-            >
-              <Image
-                src="/brand/spotify-icon-black.svg"
-                alt=""
-                width={14}
-                height={14}
-                unoptimized
-                aria-hidden="true"
-                className="w-[14px] h-[14px] shrink-0"
-              />
-              <span>open in spotify</span>
-            </a>
+            <div className="mt-1 pt-1 border-t border-steel-gray">
+              <a
+                href={safeSpotifyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="w-full px-3 py-2 rounded-[6px] text-left text-[13px] leading-[1.4] font-normal text-link hover:bg-canvas-mist hover:underline underline-offset-4 flex items-center gap-2.5 transition-colors"
+              >
+                <Image
+                  src="/brand/spotify-icon-black.svg"
+                  alt=""
+                  width={14}
+                  height={14}
+                  unoptimized
+                  aria-hidden="true"
+                  className="w-[14px] h-[14px] shrink-0"
+                />
+                <span>open in spotify</span>
+              </a>
+            </div>
           ) : null}
         </div>
       ) : null}

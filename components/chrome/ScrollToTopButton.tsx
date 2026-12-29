@@ -42,7 +42,7 @@ export function ScrollToTopButton({ aboveTransportBar = true }: ScrollToTopButto
       onClick={handleScrollTop}
       aria-label="scroll to top"
       className={[
-        'fixed right-[15px] md:right-[33px] z-30 inline-flex items-center gap-1.5 px-2.5 h-[32px] bg-surface-white text-ink-black border border-ink-black hover:bg-ink-black hover:text-canvas-mist hover:border-amber transition-colors duration-[120ms] ease-linear cursor-pointer',
+        'fixed right-[15px] md:right-[33px] z-30 inline-flex items-center gap-1.5 px-3 h-[34px] rounded-[6px] bg-surface-white text-ink-black border border-steel-gray shadow-[0_8px_24px_rgba(15,14,18,0.14)] hover:bg-carbon hover:text-canvas-mist hover:border-amber transition-colors duration-[120ms] ease-linear cursor-pointer',
         aboveTransportBar ? 'bottom-[98px]' : 'bottom-[22px]',
       ].join(' ')}
     >

@@ -25,6 +25,14 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { WarningNotice } from '@/components/ui/WarningTriangle';
 import { downloadListeningSpecCard } from '@/app/(app)/stats/_components/SpecCardExporter';
+import {
+  DateMonthMoodAreaChart,
+  HourlyMoodSwingChart,
+  MoodRadarChart,
+  MoodRingChart,
+  type MoodRingDatum,
+} from '@/components/charts/BklitCharts';
+import { MOOD_ORDER } from '@/lib/enrichment/moods';
 import type {
   ArtistDto,
   ListeningInsightsDto,
@@ -64,29 +72,6 @@ interface CachedTabData {
   insights?: ListeningInsightsDto;
   deltas?: Record<string, SnapshotDeltaDto>;
   hasMore?: boolean;
-}
-
-function buildHourlyHistogram(timestamps: readonly string[]): {
-  hours: number[];
-  maxCount: number;
-  peakHour: number | null;
-} {
-  const hours = Array.from({ length: 24 }, () => 0);
-  for (const iso of timestamps) {
-    const dt = new Date(iso);
-    if (Number.isNaN(dt.getTime())) continue;
-    const h = dt.getHours();
-    hours[h] = (hours[h] ?? 0) + 1;
-  }
-  let maxCount = 0;
-  let peakHour: number | null = null;
-  hours.forEach((count, hour) => {
-    if (count > maxCount) {
-      maxCount = count;
-      peakHour = hour;
-    }
-  });
-  return { hours, maxCount, peakHour };
 }
 
 export function StatsClient({
@@ -359,10 +344,43 @@ export function StatsClient({
     }
   };
 
-  const hourlyClock = useMemo(
-    () => buildHourlyHistogram(insights?.recentPlayedAt ?? []),
-    [insights?.recentPlayedAt]
-  );
+  const moodRingData = useMemo<MoodRingDatum[]>(() => {
+    const plays = insights?.recentPlaysEnriched ?? [];
+    if (plays.length === 0) return [];
+    const byMood = new Map<
+      (typeof MOOD_ORDER)[number],
+      { count: number; genres: Map<string, number> }
+    >();
+    for (const p of plays) {
+      let entry = byMood.get(p.mood);
+      if (!entry) {
+        entry = { count: 0, genres: new Map() };
+        byMood.set(p.mood, entry);
+      }
+      entry.count += 1;
+      entry.genres.set(p.genre, (entry.genres.get(p.genre) ?? 0) + 1);
+    }
+    return MOOD_ORDER.map((mood) => {
+      const entry = byMood.get(mood);
+      const value = entry?.count ?? 0;
+      let topGenre: string | null = null;
+      let topGCount = 0;
+      if (entry) {
+        for (const [g, c] of entry.genres.entries()) {
+          if (c > topGCount) {
+            topGCount = c;
+            topGenre = g;
+          }
+        }
+      }
+      return {
+        mood,
+        value,
+        percent: Math.round((value / plays.length) * 100),
+        topGenre,
+      };
+    }).sort((a, b) => b.value - a.value);
+  }, [insights?.recentPlaysEnriched]);
 
   const currentCount = type === 'tracks' ? tracks.length : type === 'artists' ? artists.length : 0;
   const canLoadMore =
@@ -638,6 +656,32 @@ export function StatsClient({
             </div>
           </section>
 
+          {/* Bklit-inspired Mood Distribution Ring + 6-Axis Listening DNA Radar */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-[22px]">
+            <MoodRingChart data={moodRingData} totalLabel="RECENT PLAYS" />
+            <MoodRadarChart topGenres={insights.topGenres} />
+          </div>
+
+          {/* 24-Hour Stacked Mood Swing & Dominant Genre by Hour */}
+          <HourlyMoodSwingChart
+            plays={insights.recentPlaysEnriched}
+            onPlayTrack={
+              isPremium
+                ? (uri) => mutatePlayerAction({ action: 'play', uris: [uri] })
+                : undefined
+            }
+          />
+
+          {/* Date & Month Area Trend + Chronological Mood Log */}
+          <DateMonthMoodAreaChart
+            plays={insights.recentPlaysEnriched}
+            onPlayTrack={
+              isPremium
+                ? (uri) => mutatePlayerAction({ action: 'play', uris: [uri] })
+                : undefined
+            }
+          />
+
           {/* Top Albums derived from Top 50 Tracks */}
           {insights.topAlbums.length > 0 ? (
             <section aria-label="top albums" className="flex flex-col gap-[18px]">
@@ -668,7 +712,7 @@ export function StatsClient({
             </section>
           ) : null}
 
-          {/* Release Decades + 24-Hour Listening Rhythm */}
+          {/* Release Decades + Track Length Extremes */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-[33px]">
             <section aria-label="release decades" className="flex flex-col gap-[15px]">
               <div className="border-b border-ink-black pb-2 flex items-baseline justify-between">
@@ -686,7 +730,7 @@ export function StatsClient({
                       className="grid grid-cols-[54px_1fr_72px] items-center gap-3"
                     >
                       <span className="mono-label text-ink-black">{d.decade}</span>
-                      <div className="w-full h-[8px] bg-steel-gray">
+                      <div className="w-full h-[8px] rounded-[2px] bg-steel-gray overflow-hidden">
                         <div
                           className="h-full bg-ink-black"
                           style={{ width: `${Math.max(4, d.percent)}%` }}
@@ -720,112 +764,73 @@ export function StatsClient({
               ) : null}
             </section>
 
-            {/* 24-Hour Listening Clock */}
-            <section aria-label="listening clock" className="flex flex-col gap-[15px]">
+            {/* Replay Radar + Shortest/Longest */}
+            <section aria-label="track length and replays" className="flex flex-col gap-[15px]">
               <div className="border-b border-ink-black pb-2 flex items-baseline justify-between">
-                <h2 className="mono-label text-ink-black">03 / LISTENING CLOCK (LOCAL)</h2>
-                <span className="mono-label text-graphite-ink">
-                  {hourlyClock.peakHour !== null
-                    ? `PEAK ${String(hourlyClock.peakHour).padStart(2, '0')}:00`
-                    : 'LAST 50 PLAYS'}
-                </span>
+                <h2 className="mono-label text-ink-black">03 / TRACK EXTREMES &amp; REPLAYS</h2>
+                <span className="mono-label text-graphite-ink">LAST 50 PLAYS</span>
               </div>
 
-              <div className="p-[18px] bg-carbon text-canvas-mist" data-surface="carbon">
-                <div className="h-[110px] flex items-end gap-[4px]">
-                  {hourlyClock.hours.map((count, hour) => {
-                    const heightPct =
-                      hourlyClock.maxCount > 0
-                        ? Math.max(count > 0 ? 12 : 4, Math.round((count / hourlyClock.maxCount) * 100))
-                        : 4;
-                    const isPeak = count > 0 && hour === hourlyClock.peakHour;
-                    return (
-                      <div
-                        key={hour}
-                        title={`${String(hour).padStart(2, '0')}:00 — ${count} plays`}
-                        className="flex-1 h-full flex items-end"
-                      >
-                        <span
-                          className={`w-full block ${
-                            isPeak
-                              ? 'bg-amber'
-                              : count > 0
-                                ? 'bg-canvas-mist/75'
-                                : 'bg-canvas-mist/15'
-                          }`}
-                          style={{ height: `${heightPct}%` }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="flex items-center justify-between mono-label text-[10px] text-graphite mt-2 pt-2 border-t border-canvas-mist/15">
-                  <span>00:00</span>
-                  <span>06:00</span>
-                  <span>12:00</span>
-                  <span>18:00</span>
-                  <span>23:00</span>
-                </div>
-              </div>
-
-              {/* Shortest & Longest track */}
               {insights.shortestTrack && insights.longestTrack ? (
-                <div className="pt-1 grid grid-cols-2 gap-3 text-[12px]">
-                  <div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-[8px] bg-surface-white border border-steel-gray">
                     <p className="mono-label text-[10px] text-graphite-ink">SHORTEST TOP TRACK</p>
-                    <p className="text-ink-black font-medium truncate mt-0.5">
-                      {insights.shortestTrack.name} ({formatDuration(insights.shortestTrack.durationMs)})
+                    <p className="text-[13px] text-ink-black font-medium truncate mt-1">
+                      {insights.shortestTrack.name}
                     </p>
-                    <p className="text-graphite-ink truncate">{insights.shortestTrack.artist}</p>
+                    <p className="text-[12px] text-graphite-ink truncate">
+                      {insights.shortestTrack.artist} ·{' '}
+                      {formatDuration(insights.shortestTrack.durationMs)}
+                    </p>
                   </div>
-                  <div>
+                  <div className="p-3 rounded-[8px] bg-surface-white border border-steel-gray">
                     <p className="mono-label text-[10px] text-graphite-ink">LONGEST TOP TRACK</p>
-                    <p className="text-ink-black font-medium truncate mt-0.5">
-                      {insights.longestTrack.name} ({formatDuration(insights.longestTrack.durationMs)})
+                    <p className="text-[13px] text-ink-black font-medium truncate mt-1">
+                      {insights.longestTrack.name}
                     </p>
-                    <p className="text-graphite-ink truncate">{insights.longestTrack.artist}</p>
+                    <p className="text-[12px] text-graphite-ink truncate">
+                      {insights.longestTrack.artist} ·{' '}
+                      {formatDuration(insights.longestTrack.durationMs)}
+                    </p>
                   </div>
                 </div>
               ) : null}
+
+              {insights.mostReplayedRecent.length > 0 ? (
+                <div className="divide-y divide-steel-gray border-t border-b border-steel-gray">
+                  {insights.mostReplayedRecent.map((entry) => (
+                    <div
+                      key={entry.track.id || entry.track.uri}
+                      className="py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          disabled={!isPremium}
+                          onClick={() =>
+                            mutatePlayerAction({ action: 'play', uris: [entry.track.uri] })
+                          }
+                          className="text-[13px] font-medium text-ink-black hover:underline underline-offset-4 truncate block text-left cursor-pointer disabled:cursor-default"
+                        >
+                          {entry.track.name}
+                        </button>
+                        <p className="text-[12px] text-graphite-ink truncate">
+                          {getArtistNames(entry.track.artists)}
+                        </p>
+                      </div>
+                      <span className="mono-label px-2 py-0.5 rounded-[4px] border border-ink-black text-ink-black shrink-0">
+                        {entry.playCount}×
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[13px] text-graphite-ink">
+                  no repeated tracks in your last 50 plays — high variety!
+                </p>
+              )}
             </section>
           </div>
-
-          {/* Replay Radar */}
-          {insights.mostReplayedRecent.length > 0 ? (
-            <section aria-label="most replayed recently" className="flex flex-col gap-[15px]">
-              <div className="border-b border-ink-black pb-2 flex items-baseline justify-between">
-                <h2 className="mono-label text-ink-black">04 / RECENT REPLAY RADAR</h2>
-                <span className="mono-label text-graphite-ink">REPEATED IN LAST 50 PLAYS</span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-[22px] divide-y divide-steel-gray border-b border-steel-gray">
-                {insights.mostReplayedRecent.map((entry) => (
-                  <div
-                    key={entry.track.id || entry.track.uri}
-                    className="py-3 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <button
-                        type="button"
-                        disabled={!isPremium}
-                        onClick={() =>
-                          mutatePlayerAction({ action: 'play', uris: [entry.track.uri] })
-                        }
-                        className="text-[13px] font-medium text-ink-black hover:underline underline-offset-4 truncate block text-left cursor-pointer disabled:cursor-default"
-                      >
-                        {entry.track.name}
-                      </button>
-                      <p className="text-[12px] text-graphite-ink truncate">
-                        {getArtistNames(entry.track.artists)}
-                      </p>
-                    </div>
-                    <span className="mono-label px-2 py-0.5 border border-ink-black text-ink-black shrink-0">
-                      {entry.playCount}×
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : null}
         </div>
       )}
 

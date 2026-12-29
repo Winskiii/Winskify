@@ -141,10 +141,10 @@ export function AddToPlaylistModal({
                     type="button"
                     disabled={addMutation.isPending}
                     onClick={() => handleSelectPlaylist(playlist)}
-                    className="w-full py-2 px-1 flex items-center justify-between gap-[15px] text-left hover:bg-canvas-mist cursor-pointer disabled:opacity-50"
+                    className="w-full py-2 px-2 rounded-[6px] flex items-center justify-between gap-[15px] text-left hover:bg-canvas-mist cursor-pointer disabled:opacity-50 transition-colors"
                   >
                     <span className="flex items-center gap-3 min-w-0">
-                      <span className="w-[40px] h-[40px] bg-surface-white border border-steel-gray shrink-0 overflow-hidden block relative">
+                      <span className="w-[40px] h-[40px] rounded-[4px] bg-surface-white border border-steel-gray shrink-0 overflow-hidden block relative">
                         {cover ? (
                           <Image
                             src={cover}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/query/api';
 import { formatDuration, getArtistNames, isTrackDto } from '@/lib/query/format';
@@ -15,8 +16,9 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import type { LyricsResponseDto } from '@/lib/types/spotify-dto';
 
 /**
- * Live synced lyrics modal powered by LRCLIB via server-only `/api/lyrics`.
- * Highlights the active line in sync with playback progress and supports click-to-seek.
+ * Unified Carbon synced lyrics modal powered by LRCLIB via `/api/lyrics`.
+ * Highlights active lines in sync with playback progress, supports click-to-seek,
+ * and links directly to every artist's page.
  */
 export function LyricsModal() {
   const { isLyricsOpen, setLyricsOpen, isPremium } = usePlayerRuntime();
@@ -48,7 +50,6 @@ export function LyricsModal() {
     [lyricsQuery.data?.synced]
   );
 
-  // Determine the active line index for the current progressMs
   const activeIndex = useMemo(() => {
     if (syncedLines.length === 0) return -1;
     let idx = -1;
@@ -79,44 +80,64 @@ export function LyricsModal() {
     lastScrolledRef.current = -1;
   }, [track?.id, isLyricsOpen]);
 
+  const subtitleNode = track ? (
+    <span className="inline-flex flex-wrap items-center gap-x-1">
+      {track.artists.map((artist, idx) => (
+        <span key={`${artist.id || artist.name}-${idx}`} className="inline-flex items-center">
+          {artist.id ? (
+            <Link
+              href={`/artist/${artist.id}`}
+              onClick={() => setLyricsOpen(false)}
+              className="text-canvas-mist hover:text-amber hover:underline underline-offset-4 transition-colors duration-[120ms]"
+            >
+              {artist.name}
+            </Link>
+          ) : (
+            <span>{artist.name}</span>
+          )}
+          {idx < track.artists.length - 1 ? <span>,&nbsp;</span> : null}
+        </span>
+      ))}
+      {syncedLines.length > 0 ? (
+        <span className="text-graphite">· synced · click any line to seek</span>
+      ) : null}
+    </span>
+  ) : (
+    'start playing a track to load synced lyrics.'
+  );
+
   return (
     <Modal
       open={isLyricsOpen}
       onClose={() => setLyricsOpen(false)}
+      surface="carbon"
       title={track ? track.name : 'lyrics'}
-      subtitle={
-        track
-          ? `${artistName}${lyricsQuery.data?.synced.length ? ' · synced (click any line to seek)' : ''}`
-          : 'start playing a track to load synced lyrics.'
-      }
-      maxWidthClassName="max-w-[600px]"
+      subtitleNode={subtitleNode}
+      maxWidthClassName="max-w-[620px]"
     >
       {!track ? (
-        <p className="text-[13px] leading-[1.5] text-graphite-ink py-6">
+        <p className="text-[13px] leading-[1.5] text-graphite py-6">
           nothing playing right now.
         </p>
       ) : lyricsQuery.isLoading ? (
         <div className="flex flex-col gap-3 py-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-[22px] w-full" />
+            <Skeleton key={i} className="h-[22px] w-full bg-canvas-mist/10" />
           ))}
         </div>
       ) : lyricsQuery.isError ? (
-        <p className="text-[13px] leading-[1.5] text-graphite-ink py-6">
+        <p className="text-[13px] leading-[1.5] text-graphite py-6">
           could not load lyrics right now. try again shortly.
         </p>
       ) : lyricsQuery.data?.instrumental ? (
-        <div className="py-8 border-t border-b border-steel-gray">
-          <p className="mono-label text-ink-black">INSTRUMENTAL TRACK</p>
-          <p className="text-[13px] text-graphite-ink mt-1">
+        <div className="py-8 border-t border-b border-canvas-mist/15">
+          <p className="mono-label text-amber">INSTRUMENTAL TRACK</p>
+          <p className="text-[13px] text-graphite mt-1">
             this track is marked as instrumental.
           </p>
         </div>
       ) : syncedLines.length > 0 ? (
-        <div
-          className="max-h-[56vh] overflow-y-auto pr-2 bg-carbon text-canvas-mist p-[22px] flex flex-col gap-1.5"
-          data-surface="carbon"
-        >
+        <div className="flex flex-col gap-1">
           {syncedLines.map((line, idx) => {
             const isActive = idx === activeIndex;
             const isPast = activeIndex >= 0 && idx < activeIndex;
@@ -131,37 +152,37 @@ export function LyricsModal() {
                   mutatePlayerAction({ action: 'seek', positionMs: line.timeMs });
                 }}
                 className={[
-                  'w-full text-left px-3 py-2 flex items-baseline gap-3 border-l-2 transition-colors duration-[120ms] ease-linear',
-                  isPremium ? 'cursor-pointer hover:bg-canvas-mist/10' : 'cursor-default',
+                  'w-full text-left px-3 py-2 rounded-[6px] flex items-baseline gap-3.5 border-l-2 transition-colors duration-[120ms] ease-linear',
+                  isPremium ? 'cursor-pointer hover:bg-canvas-mist/8' : 'cursor-default',
                   isActive
                     ? 'border-l-amber bg-canvas-mist/10 text-canvas-mist font-medium text-[16px]'
                     : isPast
-                      ? 'border-l-transparent text-graphite/70 text-[14px]'
+                      ? 'border-l-transparent text-graphite/60 text-[14px]'
                       : 'border-l-transparent text-graphite text-[14px]',
                 ].join(' ')}
               >
-                <span className="mono-label text-[11px] text-graphite/80 w-[40px] shrink-0">
+                <span className="mono-label text-[11px] text-graphite/75 w-[42px] shrink-0">
                   {formatDuration(line.timeMs)}
                 </span>
-                <span className="leading-[1.45]">{line.text}</span>
+                <span className="leading-[1.5]">{line.text}</span>
               </button>
             );
           })}
-          <p className="mono-label text-[10px] text-graphite/60 pt-4 border-t border-canvas-mist/15 mt-3">
-            LYRICS PROVIDED BY LRCLIB
+          <p className="mono-label text-[10px] text-graphite/60 pt-4 border-t border-canvas-mist/12 mt-4">
+            SYNCED LYRICS PROVIDED BY LRCLIB
           </p>
         </div>
       ) : lyricsQuery.data?.plain ? (
-        <div className="max-h-[56vh] overflow-y-auto bg-carbon text-canvas-mist p-[22px]" data-surface="carbon">
-          <p className="whitespace-pre-line text-[14px] leading-[1.7] text-canvas-mist">
+        <div>
+          <p className="whitespace-pre-line text-[14px] leading-[1.75] text-canvas-mist">
             {lyricsQuery.data.plain}
           </p>
-          <p className="mono-label text-[10px] text-graphite/60 pt-4 border-t border-canvas-mist/15 mt-4">
+          <p className="mono-label text-[10px] text-graphite/60 pt-4 border-t border-canvas-mist/12 mt-4">
             PLAIN LYRICS PROVIDED BY LRCLIB
           </p>
         </div>
       ) : (
-        <p className="text-[13px] leading-[1.5] text-graphite-ink py-6">
+        <p className="text-[13px] leading-[1.5] text-graphite py-6">
           no lyrics found for &ldquo;{track.name}&rdquo; by {artistName}.
         </p>
       )}

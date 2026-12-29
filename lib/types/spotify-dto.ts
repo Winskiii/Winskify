@@ -362,6 +362,25 @@ export interface ReplayTrackDto {
   playCount: number;
 }
 
+export type MoodCategory =
+  | 'energetic'
+  | 'introspective'
+  | 'soulful'
+  | 'driven'
+  | 'raw'
+  | 'cinematic';
+
+export interface EnrichedRecentPlayDto {
+  playedAt: string;
+  trackId: string;
+  trackName: string;
+  trackUri: string;
+  artistId: string;
+  artistName: string;
+  genre: string;
+  mood: MoodCategory;
+}
+
 export interface ListeningInsightsDto {
   sampleTracks: number;
   uniqueArtists: number;
@@ -377,6 +396,8 @@ export interface ListeningInsightsDto {
   topAlbums: TopAlbumInsightDto[];
   mostReplayedRecent: ReplayTrackDto[];
   recentPlayedAt: string[];
+  recentPlaysEnriched: EnrichedRecentPlayDto[];
+  topGenres: GenreRankDto[];
 }
 
 export interface LyricLineDto {

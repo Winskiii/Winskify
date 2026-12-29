@@ -75,7 +75,25 @@ export function HeroBand({
                 </h2>
                 {secondary ? (
                   <p className="text-[13px] leading-[1.5] font-thin text-graphite mt-2">
-                    {secondary}
+                    {item && isTrackDto(item) && item.artists.length > 0 ? (
+                      item.artists.map((artist, idx) => (
+                        <span key={`${artist.id || artist.name}-${idx}`}>
+                          {!readOnly && artist.id && !item.isLocal ? (
+                            <Link
+                              href={`/artist/${artist.id}`}
+                              className="text-canvas-mist/90 hover:text-amber underline decoration-canvas-mist/40 hover:decoration-amber underline-offset-4 transition-colors duration-[120ms]"
+                            >
+                              {artist.name}
+                            </Link>
+                          ) : (
+                            <span>{artist.name}</span>
+                          )}
+                          {idx < item.artists.length - 1 ? ', ' : null}
+                        </span>
+                      ))
+                    ) : (
+                      <span>{secondary}</span>
+                    )}
                     {albumName ? (
                       <>
                         {' · '}

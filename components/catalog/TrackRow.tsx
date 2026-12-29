@@ -164,7 +164,25 @@ export function TrackRow({
           ) : null}
         </div>
         <p className="truncate text-[13px] leading-[1.5] font-thin text-graphite-ink">
-          {artistNames}
+          {!readOnly && !track.isLocal && track.artists.length > 0 ? (
+            track.artists.map((artist, idx) => (
+              <span key={`${artist.id || artist.name}-${idx}`}>
+                {artist.id ? (
+                  <Link
+                    href={`/artist/${artist.id}`}
+                    className="hover:text-ink-black hover:underline underline-offset-4 transition-colors duration-[120ms]"
+                  >
+                    {artist.name}
+                  </Link>
+                ) : (
+                  <span>{artist.name}</span>
+                )}
+                {idx < track.artists.length - 1 ? ', ' : null}
+              </span>
+            ))
+          ) : (
+            artistNames
+          )}
         </p>
       </div>
 

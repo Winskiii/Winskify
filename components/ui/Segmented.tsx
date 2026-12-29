@@ -34,8 +34,8 @@ export function Segmented<T extends string>({
       role="group"
       aria-label={ariaLabel}
       className={[
-        'inline-flex items-stretch border',
-        isDark ? 'border-canvas-mist' : 'border-ink-black',
+        'inline-flex items-stretch rounded-[8px] overflow-hidden border',
+        isDark ? 'border-canvas-mist/30 bg-carbon-elevated' : 'border-steel-gray bg-surface-white',
         className,
       ]
         .filter(Boolean)
@@ -46,17 +46,17 @@ export function Segmented<T extends string>({
         const borderLeft =
           idx > 0
             ? isDark
-              ? 'border-l border-canvas-mist'
-              : 'border-l border-ink-black'
+              ? 'border-l border-canvas-mist/20'
+              : 'border-l border-steel-gray'
             : '';
 
         const activeStyles = isActive
           ? isDark
-            ? 'bg-canvas-mist text-carbon font-light'
-            : 'bg-ink-black text-canvas-mist font-light'
+            ? 'bg-canvas-mist text-carbon font-medium'
+            : 'bg-ink-black text-canvas-mist font-medium'
           : isDark
-            ? 'bg-transparent text-canvas-mist font-thin hover:bg-canvas-mist/10'
-            : 'bg-transparent text-ink-black font-thin hover:bg-steel-gray/50';
+            ? 'bg-transparent text-canvas-mist/80 font-normal hover:bg-canvas-mist/10 hover:text-canvas-mist'
+            : 'bg-transparent text-ink-black/80 font-normal hover:bg-canvas-mist hover:text-ink-black';
 
         return (
           <button
@@ -70,7 +70,7 @@ export function Segmented<T extends string>({
               }
             }}
             className={[
-              'px-3 py-1.5 min-h-[30px] text-[13px] leading-[1.5] cursor-pointer select-none transition-opacity duration-[120ms] ease-linear disabled:opacity-40 disabled:cursor-not-allowed',
+              'px-3.5 py-1.5 min-h-[32px] text-[13px] leading-[1.4] cursor-pointer select-none transition-colors duration-[120ms] ease-linear disabled:opacity-40 disabled:cursor-not-allowed',
               borderLeft,
               activeStyles,
             ]

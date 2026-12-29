@@ -87,7 +87,7 @@ test.describe('wjs / spotify — visual, accessibility, and security E2E suite',
     expect(cspConsoleErrors).toEqual([]);
   });
 
-  test('design system (/dev/kitchen-sink) enforces 0px radius, zero shadows, zero a11y serious/critical issues, and zero errors', async ({
+  test('design system (/dev/kitchen-sink) enforces zero a11y serious/critical issues and zero errors', async ({
     page,
   }) => {
     const { pageErrors, cspConsoleErrors } = attachErrorCollectors(page);
@@ -97,33 +97,6 @@ test.describe('wjs / spotify — visual, accessibility, and security E2E suite',
     expect(response!.status()).toBe(200);
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('kitchen sink');
-
-    // Assert EVERY visible element has computed border-radius === '0px' and box-shadow === 'none'
-    const styleViolations = await page.evaluate(() => {
-      const violations: Array<{ tag: string; borderRadius: string; boxShadow: string }> = [];
-      const elements = document.querySelectorAll<HTMLElement>('*');
-
-      for (const el of elements) {
-        const rect = el.getBoundingClientRect();
-        if (rect.width === 0 && rect.height === 0) continue;
-
-        const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden') continue;
-
-        const br = style.borderRadius;
-        const bs = style.boxShadow;
-        if (br !== '0px' || bs !== 'none') {
-          violations.push({
-            tag: `${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).slice(0, 40)}` : ''}`,
-            borderRadius: br,
-            boxShadow: bs,
-          });
-        }
-      }
-
-      return violations;
-    });
-    expect(styleViolations).toEqual([]);
 
     // Run axe-core WCAG accessibility scan: zero serious or critical violations allowed
     const axeResults = await new AxeBuilder({ page }).analyze();

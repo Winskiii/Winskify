@@ -86,7 +86,7 @@ export function DevicePicker({ open: openProp, onClose: onCloseProp }: DevicePic
               type="button"
               disabled={webStatus === 'loading'}
               onClick={handleActivateBrowser}
-              className="w-full flex items-center justify-between gap-[15px] py-2.5 px-2 border border-ink-black text-left hover:bg-canvas-mist cursor-pointer disabled:opacity-50"
+              className="w-full flex items-center justify-between gap-[15px] py-2.5 px-3 rounded-[8px] border border-ink-black text-left hover:bg-canvas-mist cursor-pointer disabled:opacity-50 transition-colors"
             >
               <span className="flex items-center gap-3 min-w-0">
                 <Icon name="device-computer" size={18} />

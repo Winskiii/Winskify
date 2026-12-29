@@ -6,6 +6,7 @@ import {
   upsertSnapshot,
 } from '@/lib/db/snapshots';
 import { enrichArtistGenresViaItunes } from '@/lib/enrichment/genres';
+import { classifyGenreMood, formatGenreLabel } from '@/lib/enrichment/moods';
 import { log } from '@/lib/log';
 import { spotifyFetch } from '@/lib/spotify/client';
 import { getRecentlyPlayed } from '@/lib/spotify/endpoints/recent';
@@ -21,6 +22,7 @@ import type {
   ArtistDto,
   ArtistSummaryDto,
   DecadeCountDto,
+  EnrichedRecentPlayDto,
   GenreRankDto,
   ListeningInsightsDto,
   PaginatedResponse,
@@ -314,13 +316,15 @@ export async function getListeningInsights(
 ): Promise<ListeningInsightsDto> {
   const range: TimeRange = options.range ?? 'medium_term';
 
-  const [tracksSettled, recentSettled] = await Promise.allSettled([
+  const [tracksSettled, recentSettled, genresSettled] = await Promise.allSettled([
     getTopTracks(userId, { range, limit: 50, offset: 0, includeDeltas: false }),
     getRecentlyPlayed(userId, { limit: 50 }),
+    getTopGenres(userId, { range }),
   ]);
 
   const tracks = tracksSettled.status === 'fulfilled' ? tracksSettled.value.items : [];
   const recent = recentSettled.status === 'fulfilled' ? recentSettled.value.items : [];
+  const topGenres = genresSettled.status === 'fulfilled' ? genresSettled.value.items : [];
 
   const artistIds = new Set<string>();
   const albumMap = new Map<string, TopAlbumInsightDto>();
@@ -411,11 +415,43 @@ export async function getListeningInsights(
     })
     .slice(0, 9);
 
-  // Recent replay intensity
+  // Enrich recent plays' primary artists with genres & mood categories (7-day cached!)
+  const recentArtistNames = recent
+    .map((play) => play.track.artists[0]?.name ?? '')
+    .filter((name) => name.length > 0);
+  const recentGenreMap = await enrichArtistGenresViaItunes(recentArtistNames).catch(
+    () => new Map<string, string[]>()
+  );
+
+  // Recent replay intensity + enriched chronological mood/genre timeline
   const replayMap = new Map<string, ReplayTrackDto>();
   const recentPlayedAt: string[] = [];
+  const recentPlaysEnriched: EnrichedRecentPlayDto[] = [];
+
   for (const play of recent) {
     if (play.playedAt) recentPlayedAt.push(play.playedAt);
+
+    const primaryArtist = play.track.artists[0];
+    const artistName = primaryArtist?.name ?? 'Unknown Artist';
+    const artistId = primaryArtist?.id ?? '';
+    const rawGenre =
+      recentGenreMap.get(artistName.trim().toLowerCase())?.[0] ?? 'Unclassified';
+    const genre = formatGenreLabel(rawGenre);
+    const mood = classifyGenreMood(rawGenre);
+
+    if (play.playedAt) {
+      recentPlaysEnriched.push({
+        playedAt: play.playedAt,
+        trackId: play.track.id,
+        trackName: play.track.name,
+        trackUri: play.track.uri,
+        artistId,
+        artistName,
+        genre,
+        mood,
+      });
+    }
+
     const key = play.track.id || play.track.uri;
     const existing = replayMap.get(key);
     if (existing) {
@@ -445,6 +481,8 @@ export async function getListeningInsights(
     topAlbums,
     mostReplayedRecent,
     recentPlayedAt,
+    recentPlaysEnriched,
+    topGenres,
   };
 }
 

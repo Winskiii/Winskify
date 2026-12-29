@@ -9,7 +9,7 @@ import {
   usePlayerRuntime,
   usePlayerState,
 } from '@/lib/query/usePlayerState';
-import { getItemArtwork, getItemSecondaryText } from '@/lib/query/format';
+import { getItemArtwork, getItemSecondaryText, isTrackDto } from '@/lib/query/format';
 import { Controls } from '@/components/player/Controls';
 import { ProgressLine } from '@/components/player/ProgressLine';
 import { VolumeSlider } from '@/components/player/VolumeSlider';
@@ -153,14 +153,34 @@ export function TransportBar({
             {item ? (
               <>
                 <Link
-                  href="/player"
-                  className="block truncate text-[14px] leading-[1.35] font-medium text-canvas-mist hover:underline underline-offset-4"
+                  href={isTrackDto(item) && item.album.id && !item.isLocal ? `/album/${item.album.id}` : '/player'}
+                  className="block truncate text-[14px] leading-[1.35] font-medium text-canvas-mist hover:text-amber hover:underline underline-offset-4 transition-colors duration-[120ms]"
                 >
                   {item.name}
                 </Link>
-                <p className="truncate text-[13px] leading-[1.4] font-normal text-graphite mt-0.5">
-                  {secondaryText}
-                </p>
+                {isTrackDto(item) && item.artists.length > 0 ? (
+                  <p className="truncate text-[13px] leading-[1.4] font-normal text-graphite mt-0.5">
+                    {item.artists.map((artist, idx) => (
+                      <span key={`${artist.id || artist.name}-${idx}`}>
+                        {artist.id && !item.isLocal ? (
+                          <Link
+                            href={`/artist/${artist.id}`}
+                            className="hover:text-canvas-mist hover:underline underline-offset-4 transition-colors duration-[120ms]"
+                          >
+                            {artist.name}
+                          </Link>
+                        ) : (
+                          <span>{artist.name}</span>
+                        )}
+                        {idx < item.artists.length - 1 ? ', ' : null}
+                      </span>
+                    ))}
+                  </p>
+                ) : (
+                  <p className="truncate text-[13px] leading-[1.4] font-normal text-graphite mt-0.5">
+                    {secondaryText}
+                  </p>
+                )}
               </>
             ) : (
               <p className="text-[13px] leading-[1.5] font-normal text-graphite truncate">

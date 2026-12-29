@@ -161,14 +161,14 @@ export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps
                   aria-expanded={moreOpen}
                   aria-haspopup="menu"
                   onClick={() => setMoreOpen((prev) => !prev)}
-                  className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] border border-steel-gray text-ink-black hover:border-ink-black hover:bg-surface-white transition-colors duration-[120ms] ease-linear cursor-pointer"
+                  className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-[6px] border border-steel-gray text-ink-black hover:border-ink-black hover:bg-surface-white transition-colors duration-[120ms] ease-linear cursor-pointer"
                 >
                   <Icon name="more" size={18} />
                 </button>
                 {moreOpen ? (
                   <div
                     role="menu"
-                    className="absolute right-0 top-[42px] z-40 w-[180px] bg-surface-white border border-ink-black py-1"
+                    className="absolute right-0 top-[42px] z-40 w-[196px] rounded-[10px] bg-surface-white border border-steel-gray p-1.5 shadow-[0_16px_38px_rgba(15,14,18,0.16)] flex flex-col gap-0.5"
                   >
                     {mobileOverflow.map((entry) => {
                       const isActive = entry.matchPrefixes.some(
@@ -181,8 +181,8 @@ export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps
                           role="menuitem"
                           onClick={() => setMoreOpen(false)}
                           className={[
-                            'flex items-center gap-3 px-[15px] py-2.5 text-[13px] leading-[1.5] text-ink-black hover:bg-canvas-mist transition-colors duration-[120ms] ease-linear',
-                            isActive ? 'font-medium border-l-2 border-ink-black' : 'font-normal',
+                            'flex items-center gap-3 px-3 py-2 rounded-[6px] text-[13px] leading-[1.5] text-ink-black hover:bg-canvas-mist transition-colors duration-[120ms] ease-linear',
+                            isActive ? 'font-medium bg-canvas-mist' : 'font-normal',
                           ].join(' ')}
                         >
                           <Icon name={entry.icon} size={18} />

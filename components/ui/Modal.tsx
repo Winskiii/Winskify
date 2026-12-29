@@ -3,17 +3,19 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
-import { Button } from '@/components/ui/Button';
 
 export interface ModalProps {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
+  subtitleNode?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   /** Optional width constraint class, e.g. max-w-[480px] */
   maxWidthClassName?: string;
+  /** Visual surface harmony: 'light' (Canvas/White) or 'carbon' (unified dark Carbon). */
+  surface?: 'light' | 'carbon';
   /** Prevent dismissing with backdrop click or Escape (e.g., mandatory re-auth) */
   dismissible?: boolean;
 }
@@ -22,17 +24,19 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Industrial modal: #ffffff surface, 1px solid #000000 border, flat #0f0e12/60 backdrop.
- * Zero blur, zero shadow, zero radius. Full focus trap + Escape + return focus on close.
+ * Harmonized Winskify modal with refined 10px corners, subtle elevation,
+ * seamless light or carbon surface theming, focus trap, and Escape handling.
  */
 export function Modal({
   open,
   onClose,
   title,
   subtitle,
+  subtitleNode,
   children,
   footer,
   maxWidthClassName = 'max-w-[520px]',
+  surface = 'light',
   dismissible = true,
 }: ModalProps) {
   const titleId = useId();
@@ -106,9 +110,11 @@ export function Modal({
     return null;
   }
 
+  const isDark = surface === 'carbon';
+
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-[15px] bg-carbon/60"
+      className="fixed inset-0 z-50 flex items-center justify-center p-[15px] bg-carbon/70 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (dismissible && event.target === event.currentTarget) {
           onClose();
@@ -120,40 +126,85 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        data-surface={isDark ? 'carbon' : undefined}
         tabIndex={-1}
-        className={`w-full ${maxWidthClassName} bg-surface-white border border-ink-black text-ink-black max-h-[85vh] flex flex-col focus:outline-none`}
+        className={[
+          'w-full rounded-[10px] overflow-hidden max-h-[85vh] flex flex-col focus:outline-none shadow-[0_24px_60px_rgba(15,14,18,0.34)] border',
+          maxWidthClassName,
+          isDark
+            ? 'bg-carbon border-canvas-mist/15 text-canvas-mist'
+            : 'bg-surface-white border-steel-gray text-ink-black',
+        ].join(' ')}
       >
-        <div className="flex items-start justify-between gap-[15px] px-[22px] py-[15px] border-b border-steel-gray">
+        <div
+          className={[
+            'flex items-start justify-between gap-[15px] px-[22px] py-[16px] border-b',
+            isDark ? 'border-canvas-mist/12 bg-carbon-elevated' : 'border-steel-gray bg-canvas-mist/60',
+          ].join(' ')}
+        >
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="text-[19px] leading-[1.15] font-light text-ink-black"
+              className={[
+                'text-[19px] leading-[1.2] font-medium truncate',
+                isDark ? 'text-canvas-mist' : 'text-ink-black',
+              ].join(' ')}
             >
               {title}
             </h2>
-            {subtitle ? (
-              <p className="text-[13px] leading-[1.5] font-thin text-graphite-ink mt-1">
+            {subtitleNode ? (
+              <div
+                className={[
+                  'text-[13px] leading-[1.5] mt-1',
+                  isDark ? 'text-graphite' : 'text-graphite-ink',
+                ].join(' ')}
+              >
+                {subtitleNode}
+              </div>
+            ) : subtitle ? (
+              <p
+                className={[
+                  'text-[13px] leading-[1.5] mt-1',
+                  isDark ? 'text-graphite' : 'text-graphite-ink',
+                ].join(' ')}
+              >
                 {subtitle}
               </p>
             ) : null}
           </div>
           {dismissible ? (
-            <Button
-              variant="icon"
-              size="sm"
+            <button
+              type="button"
               aria-label="close dialog"
               onClick={onClose}
-              className="-mr-1 -mt-0.5"
+              className={[
+                'inline-flex items-center justify-center w-[32px] h-[32px] rounded-[6px] shrink-0 transition-colors duration-[120ms] ease-linear cursor-pointer -mr-1 -mt-0.5',
+                isDark
+                  ? 'text-graphite hover:text-canvas-mist hover:bg-canvas-mist/10'
+                  : 'text-graphite-ink hover:text-ink-black hover:bg-ink-black/10',
+              ].join(' ')}
             >
               <Icon name="close" size={18} />
-            </Button>
+            </button>
           ) : null}
         </div>
 
-        <div className="px-[22px] py-[22px] overflow-y-auto flex-1">{children}</div>
+        <div
+          className={[
+            'px-[22px] py-[20px] overflow-y-auto flex-1',
+            isDark ? 'wjs-scroll-dark' : 'wjs-scroll-light',
+          ].join(' ')}
+        >
+          {children}
+        </div>
 
         {footer ? (
-          <div className="px-[22px] py-[15px] border-t border-steel-gray flex items-center justify-end gap-[15px]">
+          <div
+            className={[
+              'px-[22px] py-[14px] border-t flex items-center justify-end gap-[15px]',
+              isDark ? 'border-canvas-mist/12 bg-carbon-elevated' : 'border-steel-gray bg-canvas-mist/40',
+            ].join(' ')}
+          >
             {footer}
           </div>
         ) : null}

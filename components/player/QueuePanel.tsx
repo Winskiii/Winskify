@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import {
   usePlayerAction,
   usePlayerQueue,
@@ -11,6 +12,7 @@ import {
   getItemArtwork,
   getItemSecondaryText,
   isSafeSpotifyUrl,
+  isTrackDto,
 } from '@/lib/query/format';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -71,7 +73,25 @@ function QueueRow({ item, indexLabel, isCurrent = false, canPlay, onPlay }: Queu
           </p>
         )}
         <p className="truncate text-[13px] leading-[1.5] font-thin text-graphite-ink">
-          {secondary}
+          {isTrackDto(item) && item.artists.length > 0 ? (
+            item.artists.map((artist, idx) => (
+              <span key={`${artist.id || artist.name}-${idx}`}>
+                {artist.id && !item.isLocal ? (
+                  <Link
+                    href={`/artist/${artist.id}`}
+                    className="hover:text-ink-black hover:underline underline-offset-4"
+                  >
+                    {artist.name}
+                  </Link>
+                ) : (
+                  <span>{artist.name}</span>
+                )}
+                {idx < item.artists.length - 1 ? ', ' : null}
+              </span>
+            ))
+          ) : (
+            secondary
+          )}
         </p>
       </div>
 
