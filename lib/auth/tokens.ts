@@ -1,5 +1,5 @@
 import 'server-only';
-import { decryptSecret } from '@/lib/crypto/vault';
+import { decryptSecret, VaultError } from '@/lib/crypto/vault';
 import { audit } from '@/lib/db/audit';
 import {
   claimRefreshLock,
@@ -67,10 +67,23 @@ export async function getAccessToken(
   }
 
   if (!forceRefresh && isTokenStillFresh(creds.access_token_expires_at)) {
-    return {
-      accessToken: decryptSecret(creds.access_token_enc, userId),
-      expiresAt: creds.access_token_expires_at,
-    };
+    try {
+      return {
+        accessToken: decryptSecret(creds.access_token_enc, userId),
+        expiresAt: creds.access_token_expires_at,
+      };
+    } catch (err) {
+      if (err instanceof VaultError) {
+        log.warn('spotify_token_vault_key_mismatch', { userId });
+        await Promise.allSettled([
+          deleteCredentials(userId),
+          revokeAll(userId),
+          audit('reauth_required', { userId, metadata: { reason: 'vault_key_mismatch' } }),
+        ]);
+        throw new ReauthRequiredError('Encryption key rotated — reconnect Spotify');
+      }
+      throw err;
+    }
   }
 
   // Attempt single-flight refresh lock
@@ -97,15 +110,16 @@ export async function getAccessToken(
         expiresAt: updated.access_token_expires_at,
       };
     } catch (err) {
-      if (err instanceof InvalidGrantError) {
+      if (err instanceof InvalidGrantError || err instanceof VaultError) {
+        const reason = err instanceof VaultError ? 'vault_key_mismatch' : 'invalid_grant';
         await Promise.allSettled([
           deleteCredentials(userId),
           revokeAll(userId),
-          audit('token_refresh_failed', { userId, metadata: { reason: 'invalid_grant' } }),
-          audit('reauth_required', { userId, metadata: { reason: 'invalid_grant' } }),
+          audit('token_refresh_failed', { userId, metadata: { reason } }),
+          audit('reauth_required', { userId, metadata: { reason } }),
         ]);
         lockCleared = true;
-        throw new ReauthRequiredError('Spotify refresh token expired or revoked');
+        throw new ReauthRequiredError('Spotify refresh token expired or key rotated');
       }
 
       log.error('spotify_token_refresh_error', {
