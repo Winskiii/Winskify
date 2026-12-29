@@ -12,6 +12,7 @@ import {
   usePlayerAction,
   usePlayerRuntime,
   usePlayerState,
+  useSmartShuffle,
 } from '@/lib/query/usePlayerState';
 import { useFollowTarget, useToggleSaved } from '@/lib/query/useSaved';
 import { useToast } from '@/lib/query/useToast';
@@ -72,6 +73,7 @@ export function PlaylistDetailClient({
   const { isPremium, isSdkActive, setDevicePickerOpen } = usePlayerRuntime();
   const { data: playerState } = usePlayerState();
   const { mutatePlayerAction, mutatePlayerActionAsync } = usePlayerAction();
+  const { triggerSmartShuffle, isPending: smartShufflePending } = useSmartShuffle();
   const { toggleSaved } = useToggleSaved();
   const { following, toggleFollow, isPending: followPending } =
     useFollowTarget(initialFollowing);
@@ -341,6 +343,16 @@ export function PlaylistDetailClient({
                   <Button variant="on-dark-secondary" onClick={() => void handleShufflePlay()}>
                     <Icon name="shuffle" size={14} />
                     <span>shuffle</span>
+                  </Button>
+                  <Button
+                    variant="on-dark-secondary"
+                    disabled={smartShufflePending}
+                    onClick={() =>
+                      triggerSmartShuffle({ playlistId: detail.id, mode: 'balanced' })
+                    }
+                  >
+                    <Icon name="sparkles" size={14} />
+                    <span>{smartShufflePending ? 'shuffling…' : 'smart shuffle'}</span>
                   </Button>
                 </>
               ) : null}

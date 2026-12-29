@@ -10,14 +10,16 @@ export interface ControlsProps {
   onNext: () => void;
   onPrevious: () => void;
   onToggleShuffle: () => void;
+  onSmartShuffle?: () => void;
+  smartShufflePending?: boolean;
   onCycleRepeat: () => void;
   surface?: 'carbon' | 'canvas';
   className?: string;
 }
 
 /**
- * Enlarged tactile transport playback controls: shuffle, previous, play/pause, next, repeat.
- * Active shuffle/repeat use a 1px monochrome/amber underline.
+ * Enlarged tactile transport playback controls: smart shuffle, shuffle, previous, play/pause, next, repeat.
+ * Active shuffle/repeat use a 2px monochrome/amber underline.
  */
 export function Controls({
   state,
@@ -26,6 +28,8 @@ export function Controls({
   onNext,
   onPrevious,
   onToggleShuffle,
+  onSmartShuffle,
+  smartShufflePending = false,
   onCycleRepeat,
   surface = 'carbon',
   className = '',
@@ -62,15 +66,30 @@ export function Controls({
     <div
       role="group"
       aria-label="playback controls"
-      className={`inline-flex items-center justify-center gap-[18px] ${className}`.trim()}
+      className={`inline-flex items-center justify-center gap-[14px] sm:gap-[18px] ${className}`.trim()}
     >
+      {onSmartShuffle ? (
+        <button
+          type="button"
+          disabled={disabledAll || smartShufflePending}
+          aria-label="Winskify smart shuffle (anti-clumping + fresh picks)"
+          title="Winskify Smart Shuffle"
+          onClick={onSmartShuffle}
+          className={`relative inline-flex items-center justify-center min-w-[34px] min-h-[34px] rounded-[5px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${
+            smartShufflePending ? 'text-amber animate-pulse' : baseBtn
+          }`}
+        >
+          <Icon name="sparkles" size={19} />
+        </button>
+      ) : null}
+
       <button
         type="button"
         disabled={shuffleDisabled}
         aria-label={shuffleOn ? 'disable shuffle' : 'enable shuffle'}
         aria-pressed={shuffleOn}
         onClick={onToggleShuffle}
-        className={`relative inline-flex items-center justify-center min-w-[34px] min-h-[34px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
+        className={`relative inline-flex items-center justify-center min-w-[34px] min-h-[34px] rounded-[5px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
       >
         <Icon name="shuffle" size={20} />
         {shuffleOn ? (

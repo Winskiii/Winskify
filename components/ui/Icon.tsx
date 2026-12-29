@@ -34,6 +34,7 @@ import {
   SkipBack,
   SkipForward,
   Smartphone,
+  Sparkles,
   Speaker,
   Trash2,
   Upload,
@@ -82,7 +83,8 @@ export type IconName =
   | 'chevron-down'
   | 'disc'
   | 'lyrics'
-  | 'download';
+  | 'download'
+  | 'sparkles';
 
 type LucideLikeIcon = ComponentType<
   SVGProps<SVGSVGElement> & {
@@ -132,6 +134,7 @@ const ICON_MAP: Record<IconName, LucideLikeIcon> = {
   disc: Disc3,
   lyrics: AlignLeft,
   download: Download,
+  sparkles: Sparkles,
 };
 
 export interface IconProps {

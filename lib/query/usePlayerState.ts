@@ -553,6 +553,125 @@ export function usePlayerAction() {
   };
 }
 
+export interface SmartShufflePayload {
+  playlistId?: string;
+  mode?: 'balanced' | 'discovery' | 'familiar';
+}
+
+export interface SmartShuffleResponse {
+  ok: true;
+  mode: 'balanced' | 'discovery' | 'familiar';
+  totalTracks: number;
+  coreCount: number;
+  discoveryCount: number;
+  uniqueArtists: number;
+}
+
+/**
+ * Triggers Winskify's custom Smart Shuffle algorithm (anti-clumping artist dispersion +
+ * fresh discovery interleaving) with automatic Web Playback SDK auto-connect recovery.
+ */
+export function useSmartShuffle() {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const {
+    isPremium,
+    isSdkActive,
+    sdkDeviceId,
+    ensureSdkReady,
+    activateSdkElement,
+    setDevicePickerOpen,
+    markNonPremium,
+  } = usePlayerRuntime();
+
+  const mutation = useMutation<SmartShuffleResponse, Error, SmartShufflePayload | undefined>({
+    mutationFn: async (payload = {}) => {
+      activateSdkElement();
+
+      const currentPlayback = queryClient.getQueryData<PlaybackStateDto | null>(
+        queryKeys.player.state()
+      );
+      const hasExternalActiveDevice = Boolean(
+        currentPlayback?.device?.isActive &&
+          (!sdkDeviceId || currentPlayback.device.id !== sdkDeviceId)
+      );
+
+      let deviceId: string | undefined;
+      if (isPremium) {
+        if (sdkDeviceId && (isSdkActive || !hasExternalActiveDevice)) {
+          deviceId = sdkDeviceId;
+        } else if (!hasExternalActiveDevice) {
+          const readyId = await ensureSdkReady();
+          if (readyId) {
+            activateSdkElement();
+            deviceId = readyId;
+          }
+        }
+      }
+
+      const body = {
+        ...(payload.playlistId ? { playlistId: payload.playlistId } : {}),
+        ...(payload.mode ? { mode: payload.mode } : {}),
+        ...(deviceId ? { deviceId } : {}),
+      };
+
+      try {
+        return await apiFetch<SmartShuffleResponse>('/api/player/smart-shuffle', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        });
+      } catch (err) {
+        if (err instanceof ApiClientError && err.code === 'no_active_device' && isPremium) {
+          const readyId = await ensureSdkReady();
+          if (readyId) {
+            activateSdkElement();
+            return apiFetch<SmartShuffleResponse>('/api/player/smart-shuffle', {
+              method: 'POST',
+              body: JSON.stringify({ ...body, deviceId: readyId }),
+            });
+          }
+        }
+        throw err;
+      }
+    },
+    onSuccess: (res) => {
+      const discoveryPart =
+        res.discoveryCount > 0 ? ` + ${res.discoveryCount} fresh picks` : '';
+      showToast(
+        `smart shuffle active — ${res.totalTracks} tracks (${res.coreCount} yours${discoveryPart})`
+      );
+      window.setTimeout(() => {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.player.state() });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.player.queue() });
+      }, 450);
+    },
+    onError: (error) => {
+      if (error instanceof ApiClientError) {
+        if (error.code === 'no_active_device') {
+          setDevicePickerOpen(true);
+          showToast({
+            message: 'no active device. pick a device to start smart shuffle.',
+            action: { label: 'devices', onClick: () => setDevicePickerOpen(true) },
+          });
+          return;
+        }
+        if (error.code === 'premium_required') {
+          markNonPremium();
+          showToast({ message: 'playback control needs spotify premium.', variant: 'warning' });
+          return;
+        }
+      }
+      showToast({ message: humanizeApiError(error), variant: 'warning' });
+    },
+  });
+
+  return {
+    triggerSmartShuffle: mutation.mutate,
+    triggerSmartShuffleAsync: mutation.mutateAsync,
+    isPending: mutation.isPending,
+  };
+}
+
 /**
  * Smoothly interpolates `progressMs` using `requestAnimationFrame` when playing & motion is allowed,
  * or a 1-second discrete tick when reduced motion is enabled.

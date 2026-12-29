@@ -6,6 +6,7 @@ import {
   usePlayerDevices,
   usePlayerRuntime,
   usePlayerState,
+  useSmartShuffle,
 } from '@/lib/query/usePlayerState';
 import { useWebPlayer } from '@/components/player/WebPlayerProvider';
 import { HeroBand } from '@/components/catalog/HeroBand';
@@ -37,6 +38,7 @@ export function PlayerClient({ initialState }: PlayerClientProps) {
   const state = liveState !== undefined ? liveState : initialState;
 
   const { mutatePlayerAction, isPending } = usePlayerAction();
+  const { triggerSmartShuffle, isPending: smartShufflePending } = useSmartShuffle();
   const {
     data: devicesData,
     isLoading: devicesLoading,
@@ -128,6 +130,8 @@ export function PlayerClient({ initialState }: PlayerClientProps) {
               onToggleShuffle={() =>
                 mutatePlayerAction({ action: 'shuffle', state: !state?.shuffleState })
               }
+              onSmartShuffle={() => triggerSmartShuffle({ mode: 'balanced' })}
+              smartShufflePending={smartShufflePending}
               onCycleRepeat={handleCycleRepeat}
               surface="carbon"
             />

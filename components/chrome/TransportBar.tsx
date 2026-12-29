@@ -8,6 +8,7 @@ import {
   usePlayerAction,
   usePlayerRuntime,
   usePlayerState,
+  useSmartShuffle,
 } from '@/lib/query/usePlayerState';
 import { getItemArtwork, getItemSecondaryText, isTrackDto } from '@/lib/query/format';
 import { Controls } from '@/components/player/Controls';
@@ -50,6 +51,7 @@ export function TransportBar({
   const { data: liveState } = usePlayerState({ enabled: !isPreview });
   const state = isPreview ? previewState : liveState;
   const { mutatePlayerAction } = usePlayerAction();
+  const { triggerSmartShuffle, isPending: smartShufflePending } = useSmartShuffle();
 
   const progressMs = useInterpolatedProgress(state);
   const item = state?.item ?? null;
@@ -205,6 +207,10 @@ export function TransportBar({
               onNext={handleNext}
               onPrevious={handlePrevious}
               onToggleShuffle={handleToggleShuffle}
+              onSmartShuffle={
+                isPreview ? undefined : () => triggerSmartShuffle({ mode: 'balanced' })
+              }
+              smartShufflePending={smartShufflePending}
               onCycleRepeat={handleCycleRepeat}
               surface="carbon"
             />
