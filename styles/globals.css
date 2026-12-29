@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+@theme {
+  /* Palette — teenage engineering industrial catalogue, tuned for crisp desktop legibility */
+  --color-canvas-mist: #f6f8f7;
+  --color-surface-white: #ffffff;
+  --color-ink-black: #0a0a0c;
+  --color-carbon: #0f0e12;
+  --color-steel-gray: #d8dad9;
+  --color-graphite: #b8b8c0;
+  --color-graphite-ink: #4a4a50;
+  --color-link: #0071bb;
+  --color-amber: #f0a800;
+  --color-danger-ink: #0a0a0c;
+
+  /* Typography — Inter + JetBrains Mono self-hosted */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-te-20: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-te-40: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Type scale */
+  --text-caption: 13px;
+  --text-caption--line-height: 1.55;
+  --text-subheading: 19px;
+  --text-subheading--line-height: 1.2;
+  --text-heading-sm: 24px;
+  --text-heading-sm--line-height: 1.15;
+  --text-heading: 26px;
+  --text-heading--line-height: 1.15;
+  --text-heading-lg: 40px;
+  --text-heading-lg--line-height: 1.08;
+
+  /* Spacing rhythm */
+  --spacing-15: 15px;
+  --spacing-22: 22px;
+  --spacing-33: 33px;
+  --spacing-66: 66px;
+
+  /* Zero radius everywhere */
+  --radius-none: 0px;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-full: 0px;
+
+  /* Zero shadows everywhere */
+  --shadow-none: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+}
+
+:root {
+  --page-max-width: 1200px;
+  --section-gap: 66px;
+  --element-gap: 15px;
+  --card-padding: 0px;
+  --font-weight-thin: 400;
+  --font-weight-light: 400;
+}
+
+/* Crisp readable weights on Windows ClearType & HiDPI alike (avoids jagged 100-weight hairlines) */
+.font-thin {
+  font-weight: 400;
+}
+
+.font-light {
+  font-weight: 400;
+}
+
+/* Legibility mode raises body/mono weight to 500 for maximum clarity */
+html[data-legible="true"] {
+  --font-weight-thin: 500;
+  --font-weight-light: 500;
+}
+
+html[data-legible="true"] body,
+html[data-legible="true"] .font-thin,
+html[data-legible="true"] .font-light,
+html[data-legible="true"] .mono-label {
+  font-weight: 500 !important;
+}
+
+/* Industrial catalogue safety net: zero rounded corners, zero shadows */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html {
+  background-color: var(--color-canvas-mist);
+  color: var(--color-ink-black);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-canvas-mist);
+  color: var(--color-ink-black);
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: var(--font-weight-thin);
+  text-align: left;
+}
+
+/* Visible 0px focus ring (WCAG 2.2 AA) */
+*:focus-visible {
+  outline: 1px solid var(--color-ink-black);
+  outline-offset: 2px;
+}
+
+[data-surface="carbon"] *:focus-visible {
+  outline: 1px solid var(--color-canvas-mist);
+  outline-offset: 2px;
+}
+
+/* Engraved technical mono-label */
+.mono-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Hairline skeleton pulse (opacity only, zero gradients) */
+@keyframes wjs-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.skeleton-pulse {
+  animation: wjs-skeleton-pulse 1.2s linear infinite;
+}
+
+/* Reduced motion: OS preference OR user preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .skeleton-pulse {
+    animation: none !important;
+  }
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-reduce-motion="true"] .skeleton-pulse {
+  animation: none !important;
+}

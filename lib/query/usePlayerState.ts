@@ -1,0 +1,525 @@
+'use client';
+
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiClientError, apiFetch, humanizeApiError } from '@/lib/query/api';
+import { queryKeys } from '@/lib/query/keys';
+import { useToast } from '@/lib/query/useToast';
+import type {
+  DeviceDto,
+  PlaybackStateDto,
+  QueueDto,
+} from '@/lib/types/spotify-dto';
+
+export type PlayerActionPayload =
+  | {
+      action: 'play';
+      deviceId?: string;
+      contextUri?: string;
+      uris?: string[];
+      offset?: { uri: string } | { position: number };
+      positionMs?: number;
+    }
+  | { action: 'pause'; deviceId?: string }
+  | { action: 'next'; deviceId?: string }
+  | { action: 'previous'; deviceId?: string }
+  | { action: 'seek'; positionMs: number; deviceId?: string }
+  | { action: 'volume'; volumePercent: number; deviceId?: string }
+  | { action: 'shuffle'; state: boolean; deviceId?: string }
+  | { action: 'repeat'; state: 'off' | 'track' | 'context'; deviceId?: string }
+  | { action: 'transfer'; deviceId: string; play?: boolean }
+  | { action: 'queue'; uri: string; deviceId?: string };
+
+export interface SdkLocalController {
+  pause: () => Promise<void>;
+  resume: () => Promise<void>;
+  nextTrack: () => Promise<void>;
+  previousTrack: () => Promise<void>;
+  seek: (positionMs: number) => Promise<void>;
+  setVolume: (volume: number) => Promise<void>;
+}
+
+export interface PlayerRuntimeContextValue {
+  isPremium: boolean;
+  markNonPremium: () => void;
+  reduceMotion: boolean;
+  keyboardShortcuts: boolean;
+  isSdkActive: boolean;
+  sdkDeviceId: string | null;
+  setSdkState: (active: boolean, deviceId: string | null) => void;
+  registerSdkController: (controller: SdkLocalController | null) => void;
+  getSdkController: () => SdkLocalController | null;
+  isDevicePickerOpen: boolean;
+  setDevicePickerOpen: (open: boolean) => void;
+  isQueueOpen: boolean;
+  setQueueOpen: (open: boolean) => void;
+  currentUserId: string | null;
+}
+
+const PlayerRuntimeContext = createContext<PlayerRuntimeContextValue>({
+  isPremium: true,
+  markNonPremium: () => undefined,
+  reduceMotion: false,
+  keyboardShortcuts: true,
+  isSdkActive: false,
+  sdkDeviceId: null,
+  setSdkState: () => undefined,
+  registerSdkController: () => undefined,
+  getSdkController: () => null,
+  isDevicePickerOpen: false,
+  setDevicePickerOpen: () => undefined,
+  isQueueOpen: false,
+  setQueueOpen: () => undefined,
+  currentUserId: null,
+});
+
+export interface PlayerRuntimeProviderProps {
+  children: ReactNode;
+  isPremium?: boolean;
+  reduceMotion?: boolean;
+  keyboardShortcuts?: boolean;
+  currentUserId?: string | null;
+}
+
+export function PlayerRuntimeProvider({
+  children,
+  isPremium: initialPremium = true,
+  reduceMotion = false,
+  keyboardShortcuts = true,
+  currentUserId = null,
+}: PlayerRuntimeProviderProps) {
+  const [downgradedToFree, setDowngradedToFree] = useState(false);
+  const [isSdkActive, setIsSdkActive] = useState(false);
+  const [sdkDeviceId, setSdkDeviceId] = useState<string | null>(null);
+  const [isDevicePickerOpen, setDevicePickerOpen] = useState(false);
+  const [isQueueOpen, setQueueOpen] = useState(false);
+  const sdkControllerRef = useRef<SdkLocalController | null>(null);
+
+  const isPremium = initialPremium && !downgradedToFree;
+
+  const markNonPremium = useCallback(() => {
+    setDowngradedToFree(true);
+  }, []);
+
+  const setSdkState = useCallback((active: boolean, deviceId: string | null) => {
+    setIsSdkActive(active);
+    setSdkDeviceId(deviceId);
+  }, []);
+
+  const registerSdkController = useCallback((controller: SdkLocalController | null) => {
+    sdkControllerRef.current = controller;
+  }, []);
+
+  const getSdkController = useCallback(() => sdkControllerRef.current, []);
+
+  const value = useMemo<PlayerRuntimeContextValue>(
+    () => ({
+      isPremium,
+      markNonPremium,
+      reduceMotion,
+      keyboardShortcuts,
+      isSdkActive,
+      sdkDeviceId,
+      setSdkState,
+      registerSdkController,
+      getSdkController,
+      isDevicePickerOpen,
+      setDevicePickerOpen,
+      isQueueOpen,
+      setQueueOpen,
+      currentUserId,
+    }),
+    [
+      isPremium,
+      markNonPremium,
+      reduceMotion,
+      keyboardShortcuts,
+      isSdkActive,
+      sdkDeviceId,
+      setSdkState,
+      registerSdkController,
+      getSdkController,
+      isDevicePickerOpen,
+      isQueueOpen,
+      currentUserId,
+    ]
+  );
+
+  return createElement(PlayerRuntimeContext.Provider, { value }, children);
+}
+
+export function usePlayerRuntime(): PlayerRuntimeContextValue {
+  return useContext(PlayerRuntimeContext);
+}
+
+/**
+ * Tracks whether the document is currently visible.
+ */
+function useDocumentVisible(): boolean {
+  const [visible, setVisible] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return true;
+    return !document.hidden;
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisibilityChange = () => {
+      setVisible(!document.hidden);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  return visible;
+}
+
+/**
+ * Polls `/api/player/state` every 5s when visible & playing, 15s when paused,
+ * and STOPS completely when `document.hidden` OR when the Web Playback SDK is active.
+ */
+export function usePlayerState(options?: { enabled?: boolean }) {
+  const { isSdkActive } = usePlayerRuntime();
+  const isVisible = useDocumentVisible();
+  const queryClient = useQueryClient();
+  const enabled = (options?.enabled ?? true) && !isSdkActive;
+
+  // Refetch immediately when returning to a visible tab (unless SDK is driving state)
+  useEffect(() => {
+    if (isVisible && enabled) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.player.state() });
+    }
+  }, [isVisible, enabled, queryClient]);
+
+  return useQuery<PlaybackStateDto | null>({
+    queryKey: queryKeys.player.state(),
+    queryFn: () => apiFetch<PlaybackStateDto | null>('/api/player/state'),
+    enabled: enabled && isVisible,
+    refetchInterval: (query) => {
+      if (!isVisible || isSdkActive) return false;
+      if (query.state.error instanceof ApiClientError) {
+        if (
+          query.state.error.code === 'unauthenticated' ||
+          query.state.error.code === 'reauth_required' ||
+          query.state.error.code === 'premium_required'
+        ) {
+          return false;
+        }
+      }
+      const data = query.state.data;
+      return data?.isPlaying ? 5_000 : 15_000;
+    },
+    refetchIntervalInBackground: false,
+    staleTime: 2_000,
+  });
+}
+
+export function usePlayerDevices(options?: { enabled?: boolean }) {
+  return useQuery<{ devices: DeviceDto[] }>({
+    queryKey: queryKeys.player.devices(),
+    queryFn: () => apiFetch<{ devices: DeviceDto[] }>('/api/player/devices'),
+    enabled: options?.enabled ?? true,
+    staleTime: 5_000,
+  });
+}
+
+export function usePlayerQueue(options?: { enabled?: boolean }) {
+  return useQuery<QueueDto>({
+    queryKey: queryKeys.player.queue(),
+    queryFn: () => apiFetch<QueueDto>('/api/player/queue'),
+    enabled: options?.enabled ?? true,
+    staleTime: 5_000,
+  });
+}
+
+function applyOptimisticPlayerAction(
+  prev: PlaybackStateDto | null | undefined,
+  payload: PlayerActionPayload
+): PlaybackStateDto | null | undefined {
+  if (!prev) return prev;
+  const now = Date.now();
+  switch (payload.action) {
+    case 'play':
+      return {
+        ...prev,
+        isPlaying: true,
+        timestamp: now,
+        progressMs: payload.positionMs ?? prev.progressMs,
+      };
+    case 'pause':
+      return {
+        ...prev,
+        isPlaying: false,
+        timestamp: now,
+      };
+    case 'seek':
+      return {
+        ...prev,
+        progressMs: Math.max(0, payload.positionMs),
+        timestamp: now,
+      };
+    case 'volume':
+      return {
+        ...prev,
+        device: prev.device
+          ? {
+              ...prev.device,
+              volumePercent: Math.max(0, Math.min(100, Math.round(payload.volumePercent))),
+            }
+          : prev.device,
+      };
+    case 'shuffle':
+      return {
+        ...prev,
+        shuffleState: payload.state,
+      };
+    case 'repeat':
+      return {
+        ...prev,
+        repeatState: payload.state,
+      };
+    case 'next':
+    case 'previous':
+      return {
+        ...prev,
+        progressMs: 0,
+        timestamp: now,
+      };
+    default:
+      return prev;
+  }
+}
+
+/**
+ * Optimistic player mutation hook with rollback on failure and +400ms / +1500ms revalidation.
+ */
+export function usePlayerAction() {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const {
+    setDevicePickerOpen,
+    isSdkActive,
+    sdkDeviceId,
+    getSdkController,
+    markNonPremium,
+  } = usePlayerRuntime();
+  const timersRef = useRef<number[]>([]);
+  const autoOpenedDevicePickerRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      for (const timer of timersRef.current) {
+        window.clearTimeout(timer);
+      }
+      timersRef.current = [];
+    };
+  }, []);
+
+  const scheduleRevalidation = useCallback(() => {
+    if (isSdkActive) return;
+    const t1 = window.setTimeout(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.player.state() });
+    }, 400);
+    const t2 = window.setTimeout(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.player.state() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.player.queue() });
+    }, 1_500);
+    timersRef.current.push(t1, t2);
+  }, [isSdkActive, queryClient]);
+
+  const mutation = useMutation<
+    unknown,
+    Error,
+    PlayerActionPayload,
+    { previous: PlaybackStateDto | null | undefined }
+  >({
+    mutationFn: async (payload) => {
+      // Fast path: when playing locally in the Web Playback SDK, execute transport actions
+      // directly on the browser SDK instance (<15ms) instead of round-tripping through /api.
+      const sdk = isSdkActive ? getSdkController() : null;
+      if (sdk && !payload.deviceId) {
+        try {
+          if (payload.action === 'pause') {
+            await sdk.pause();
+            return { ok: true, local: true };
+          }
+          if (
+            payload.action === 'play' &&
+            !payload.contextUri &&
+            (!payload.uris || payload.uris.length === 0)
+          ) {
+            await sdk.resume();
+            return { ok: true, local: true };
+          }
+          if (payload.action === 'next') {
+            await sdk.nextTrack();
+            return { ok: true, local: true };
+          }
+          if (payload.action === 'previous') {
+            await sdk.previousTrack();
+            return { ok: true, local: true };
+          }
+          if (payload.action === 'seek') {
+            await sdk.seek(payload.positionMs);
+            return { ok: true, local: true };
+          }
+          if (payload.action === 'volume') {
+            await sdk.setVolume(Math.max(0, Math.min(1, payload.volumePercent / 100)));
+            return { ok: true, local: true };
+          }
+        } catch {
+          // Fall through cleanly to the BFF route if local SDK command fails
+        }
+      }
+
+      // Attach sdkDeviceId automatically for context plays when the browser SDK is active
+      const enrichedPayload =
+        isSdkActive && sdkDeviceId && !payload.deviceId && payload.action !== 'transfer'
+          ? { ...payload, deviceId: sdkDeviceId }
+          : payload;
+
+      return apiFetch('/api/player/action', {
+        method: 'POST',
+        body: JSON.stringify(enrichedPayload),
+      });
+    },
+    onMutate: async (payload) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.player.state() });
+      const previous = queryClient.getQueryData<PlaybackStateDto | null>(
+        queryKeys.player.state()
+      );
+      const next = applyOptimisticPlayerAction(previous, payload);
+      if (next !== undefined) {
+        queryClient.setQueryData(queryKeys.player.state(), next);
+      }
+      return { previous };
+    },
+    onError: (error, _payload, context) => {
+      if (context && context.previous !== undefined) {
+        queryClient.setQueryData(queryKeys.player.state(), context.previous);
+      }
+
+      if (error instanceof ApiClientError) {
+        if (error.code === 'no_active_device') {
+          if (!autoOpenedDevicePickerRef.current) {
+            autoOpenedDevicePickerRef.current = true;
+            setDevicePickerOpen(true);
+          }
+          showToast({
+            message: 'no active device. pick a device to start playback.',
+            action: {
+              label: 'devices',
+              onClick: () => setDevicePickerOpen(true),
+            },
+          });
+          return;
+        }
+        if (error.code === 'rate_limited') {
+          showToast({ message: 'slow down a moment.', variant: 'warning' });
+          return;
+        }
+        if (error.code === 'premium_required') {
+          markNonPremium();
+          showToast({
+            message: 'playback control needs spotify premium.',
+            variant: 'warning',
+          });
+          return;
+        }
+      }
+      showToast({ message: humanizeApiError(error) });
+    },
+    onSuccess: (_data, payload) => {
+      if (payload.action === 'queue') {
+        showToast('queued');
+        void queryClient.invalidateQueries({ queryKey: queryKeys.player.queue() });
+        return;
+      }
+      if (payload.action === 'transfer') {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.player.devices() });
+      }
+      scheduleRevalidation();
+    },
+  });
+
+  return {
+    mutatePlayerAction: mutation.mutate,
+    mutatePlayerActionAsync: mutation.mutateAsync,
+    isPending: mutation.isPending,
+  };
+}
+
+/**
+ * Smoothly interpolates `progressMs` using `requestAnimationFrame` when playing & motion is allowed,
+ * or a 1-second discrete tick when reduced motion is enabled.
+ */
+export function useInterpolatedProgress(
+  state: PlaybackStateDto | null | undefined,
+  reduceMotionOverride?: boolean
+): number {
+  const { reduceMotion: prefReduceMotion } = usePlayerRuntime();
+  const [osReducedMotion, setOsReducedMotion] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setOsReducedMotion(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  const reduceMotion = Boolean(reduceMotionOverride || prefReduceMotion || osReducedMotion);
+
+  const baseProgress = state?.progressMs ?? 0;
+  const durationMs = state?.item?.durationMs ?? 0;
+  const isPlaying = Boolean(state?.isPlaying && state?.item);
+  const anchorTimeRef = useRef<number>(Date.now());
+  const [displayProgress, setDisplayProgress] = useState<number>(baseProgress);
+
+  useEffect(() => {
+    anchorTimeRef.current = Date.now();
+    setDisplayProgress(baseProgress);
+  }, [baseProgress, state?.timestamp, state?.item?.id, isPlaying]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      setDisplayProgress(baseProgress);
+      return;
+    }
+
+    const computeNext = () => {
+      const elapsed = Date.now() - anchorTimeRef.current;
+      const next = baseProgress + Math.max(0, elapsed);
+      return durationMs > 0 ? Math.min(durationMs, next) : next;
+    };
+
+    if (reduceMotion) {
+      const intervalId = window.setInterval(() => {
+        setDisplayProgress(computeNext());
+      }, 1_000);
+      return () => window.clearInterval(intervalId);
+    }
+
+    let rafId = 0;
+    const tick = () => {
+      setDisplayProgress(computeNext());
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isPlaying, baseProgress, durationMs, reduceMotion]);
+
+  return displayProgress;
+}

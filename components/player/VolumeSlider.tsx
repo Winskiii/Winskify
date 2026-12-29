@@ -1,0 +1,149 @@
+'use client';
+
+import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Icon } from '@/components/ui/Icon';
+
+export interface VolumeSliderProps {
+  volumePercent: number | null;
+  supportsVolume?: boolean;
+  disabled?: boolean;
+  onChange: (volumePercent: number) => void;
+  surface?: 'carbon' | 'canvas';
+  className?: string;
+}
+
+/**
+ * 96px hairline volume slider with mute toggle button and 7×7 square thumb on hover/focus.
+ */
+export function VolumeSlider({
+  volumePercent,
+  supportsVolume = true,
+  disabled = false,
+  onChange,
+  surface = 'carbon',
+  className = '',
+}: VolumeSliderProps) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const previousNonZeroRef = useRef<number>(volumePercent && volumePercent > 0 ? volumePercent : 50);
+  const [draggingVol, setDraggingVol] = useState<number | null>(null);
+
+  const isDisabled = disabled || !supportsVolume || volumePercent === null;
+  const currentVol = Math.max(0, Math.min(100, Math.round(draggingVol ?? volumePercent ?? 0)));
+
+  if (currentVol > 0) {
+    previousNonZeroRef.current = currentVol;
+  }
+
+  const computeVolFromClientX = useCallback((clientX: number): number => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return 0;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return Math.round(ratio * 100);
+  }, []);
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (isDisabled) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDraggingVol(computeVolFromClientX(event.clientX));
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (draggingVol === null) return;
+    setDraggingVol(computeVolFromClientX(event.clientX));
+  };
+
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (draggingVol === null) return;
+    const target = computeVolFromClientX(event.clientX);
+    setDraggingVol(null);
+    onChange(target);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isDisabled) return;
+    let next: number | null = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = Math.min(100, currentVol + 5);
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = Math.max(0, currentVol - 5);
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = 100;
+
+    if (next !== null) {
+      event.preventDefault();
+      onChange(next);
+    }
+  };
+
+  const handleToggleMute = () => {
+    if (isDisabled) return;
+    if (currentVol > 0) {
+      previousNonZeroRef.current = currentVol;
+      onChange(0);
+    } else {
+      onChange(previousNonZeroRef.current || 50);
+    }
+  };
+
+  const isDark = surface === 'carbon';
+  const trackBg = isDark ? 'bg-graphite/60' : 'bg-steel-gray';
+  const fillBg = isDark ? 'bg-canvas-mist' : 'bg-ink-black';
+  const iconColor = isDark ? 'text-canvas-mist' : 'text-ink-black';
+
+  const iconName =
+    currentVol === 0 ? 'volume-mute' : currentVol < 50 ? 'volume-low' : 'volume';
+
+  return (
+    <div className={`inline-flex items-center gap-2 ${className}`.trim()}>
+      <button
+        type="button"
+        disabled={isDisabled}
+        onClick={handleToggleMute}
+        aria-label={currentVol === 0 ? 'unmute volume' : 'mute volume'}
+        title={supportsVolume ? undefined : 'volume control unavailable on this device'}
+        className={`inline-flex items-center justify-center min-w-[24px] min-h-[24px] ${iconColor} disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer`}
+      >
+        <Icon name={iconName} size={18} />
+      </button>
+
+      <div
+        ref={trackRef}
+        role="slider"
+        tabIndex={isDisabled ? -1 : 0}
+        aria-label="volume"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={currentVol}
+        aria-valuetext={`${currentVol} percent`}
+        aria-disabled={isDisabled}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => setDraggingVol(null)}
+        onKeyDown={handleKeyDown}
+        className={[
+          'group relative w-[96px] h-[24px] flex items-center select-none touch-none',
+          isDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer',
+        ].join(' ')}
+      >
+        <div className={`relative w-full h-[1px] ${trackBg}`}>
+          <div
+            className={`absolute left-0 top-0 h-[1px] ${fillBg}`}
+            style={{ width: `${currentVol}%` }}
+          />
+          {!isDisabled ? (
+            <div
+              aria-hidden="true"
+              className={[
+                'absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[7px] h-[7px] transition-opacity duration-[120ms] ease-linear',
+                fillBg,
+                draggingVol !== null
+                  ? 'opacity-100'
+                  : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
+              ].join(' ')}
+              style={{ left: `${currentVol}%` }}
+            />
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
