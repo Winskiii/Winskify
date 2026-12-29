@@ -1,4 +1,4 @@
-// Shared client-safe DTO contracts for wjs / spotify.
+// Shared client-safe DTO contracts for Winskify.
 // NEVER import 'server-only' here — shared across API routes, Server Components, and Client Components.
 
 export type TimeRange = 'short_term' | 'medium_term' | 'long_term';
@@ -322,6 +322,20 @@ export interface SnapshotDeltaDto {
   /** Positive means moved up (better rank), negative means moved down, null if unchanged or unavailable */
   delta: number | null;
   isNew: boolean;
+}
+
+export interface GenreRankDto {
+  genre: string;
+  count: number;
+  weight: number;
+  sharePercent: number;
+  topArtists: ArtistSummaryDto[];
+}
+
+export interface TopGenresResponseDto {
+  items: GenreRankDto[];
+  artistSampleSize: number;
+  totalGenreMentions: number;
 }
 
 export interface PublicShareConfigDto {

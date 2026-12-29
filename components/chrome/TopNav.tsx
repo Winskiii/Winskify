@@ -40,8 +40,7 @@ export interface TopNavProps {
 
 /**
  * Non-sticky 66px top navigation bar on Canvas Mist with 1px Steel Gray bottom border.
- * Desktop: 20×20 hairline icons stacked above 13px lowercase labels, 15px gaps.
- * Small screens (<640px): primary icons only (with aria-label) + square "more" overflow menu.
+ * Tactile industrial hover states: surface highlight, amber icon tint & micro-lift, and bottom bar.
  */
 export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps) {
   const pathname = usePathname() ?? '';
@@ -75,18 +74,21 @@ export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps
       <div className="max-w-[1200px] mx-auto h-full px-[15px] md:px-[33px] lg:px-[66px] flex items-center justify-between gap-[15px]">
         <Link
           href={resolvedWordmarkHref}
-          className="inline-flex items-center gap-2.5 text-[18px] sm:text-[21px] leading-[1.15] font-medium text-ink-black tracking-[-0.02em] shrink-0 whitespace-nowrap"
+          className="group inline-flex items-center gap-2.5 text-[19px] sm:text-[22px] leading-[1.15] font-medium text-ink-black tracking-[-0.02em] shrink-0 whitespace-nowrap transition-opacity duration-[120ms] ease-linear hover:opacity-80"
         >
-          <span className="inline-block w-[8px] h-[8px] bg-amber shrink-0" aria-hidden="true" />
-          <span>wjs / spotify</span>
+          <span
+            className="inline-block w-[9px] h-[9px] bg-amber shrink-0 transition-transform duration-[120ms] ease-linear group-hover:scale-125"
+            aria-hidden="true"
+          />
+          <span>Winskify</span>
         </Link>
 
         {variant === 'public' ? (
           rightSlot ? <div className="flex items-center gap-[15px]">{rightSlot}</div> : null
         ) : (
           <>
-            {/* Desktop / tablet navigation */}
-            <nav aria-label="primary" className="hidden sm:flex items-center gap-[15px]">
+            {/* Desktop / tablet navigation with crisp hover feedback */}
+            <nav aria-label="primary" className="hidden sm:flex items-stretch h-full gap-1">
               {NAV_ENTRIES.map((entry) => {
                 const isActive = entry.matchPrefixes.some(
                   (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -96,15 +98,29 @@ export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps
                     key={entry.href}
                     href={entry.href}
                     aria-current={isActive ? 'page' : undefined}
-                    className="group flex flex-col items-center justify-center gap-0.5 min-w-[36px] min-h-[44px] text-ink-black transition-opacity duration-[120ms] ease-linear hover:opacity-75"
+                    className={[
+                      'group relative flex flex-col items-center justify-center gap-1 min-w-[58px] px-2.5 h-full text-ink-black border-b-2 transition-colors duration-[120ms] ease-linear',
+                      isActive
+                        ? 'border-b-ink-black bg-surface-white'
+                        : 'border-b-transparent hover:border-b-amber hover:bg-surface-white',
+                    ].join(' ')}
                   >
-                    <Icon name={entry.icon} size={20} />
                     <span
                       className={[
-                        'text-[13px] leading-[1.5]',
+                        'inline-flex items-center justify-center transition-all duration-[120ms] ease-linear group-hover:-translate-y-[1px]',
                         isActive
-                          ? 'font-light underline decoration-ink-black decoration-1 underline-offset-4'
-                          : 'font-thin',
+                          ? 'text-ink-black group-hover:text-amber'
+                          : 'text-graphite-ink group-hover:text-ink-black',
+                      ].join(' ')}
+                    >
+                      <Icon name={entry.icon} size={20} />
+                    </span>
+                    <span
+                      className={[
+                        'text-[12px] leading-[1.3] transition-colors duration-[120ms] ease-linear',
+                        isActive
+                          ? 'font-medium text-ink-black'
+                          : 'font-normal text-graphite-ink group-hover:text-ink-black',
                       ].join(' ')}
                     >
                       {entry.label}
@@ -115,7 +131,7 @@ export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps
             </nav>
 
             {/* Mobile (<640px) icon-only bar + square "more" menu */}
-            <nav aria-label="primary mobile" className="flex sm:hidden items-center gap-2">
+            <nav aria-label="primary mobile" className="flex sm:hidden items-center gap-1.5">
               {mobilePrimary.map((entry) => {
                 const isActive = entry.matchPrefixes.some(
                   (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -127,8 +143,10 @@ export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps
                     aria-label={entry.label}
                     aria-current={isActive ? 'page' : undefined}
                     className={[
-                      'inline-flex items-center justify-center min-w-[33px] min-h-[33px] text-ink-black',
-                      isActive ? 'border-b border-ink-black' : '',
+                      'inline-flex items-center justify-center min-w-[36px] min-h-[36px] border-b-2 transition-colors duration-[120ms] ease-linear',
+                      isActive
+                        ? 'border-b-ink-black bg-surface-white text-ink-black'
+                        : 'border-b-transparent text-graphite-ink hover:border-b-amber hover:bg-surface-white hover:text-ink-black',
                     ].join(' ')}
                   >
                     <Icon name={entry.icon} size={20} />
@@ -143,14 +161,14 @@ export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps
                   aria-expanded={moreOpen}
                   aria-haspopup="menu"
                   onClick={() => setMoreOpen((prev) => !prev)}
-                  className="inline-flex items-center justify-center min-w-[33px] min-h-[33px] border border-steel-gray text-ink-black cursor-pointer"
+                  className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] border border-steel-gray text-ink-black hover:border-ink-black hover:bg-surface-white transition-colors duration-[120ms] ease-linear cursor-pointer"
                 >
                   <Icon name="more" size={18} />
                 </button>
                 {moreOpen ? (
                   <div
                     role="menu"
-                    className="absolute right-0 top-[40px] z-40 w-[180px] bg-surface-white border border-ink-black py-1"
+                    className="absolute right-0 top-[42px] z-40 w-[180px] bg-surface-white border border-ink-black py-1"
                   >
                     {mobileOverflow.map((entry) => {
                       const isActive = entry.matchPrefixes.some(
@@ -163,8 +181,8 @@ export function TopNav({ variant = 'app', wordmarkHref, rightSlot }: TopNavProps
                           role="menuitem"
                           onClick={() => setMoreOpen(false)}
                           className={[
-                            'flex items-center gap-3 px-[15px] py-2 text-[13px] leading-[1.5] text-ink-black hover:bg-canvas-mist',
-                            isActive ? 'font-light border-l-2 border-ink-black' : 'font-thin',
+                            'flex items-center gap-3 px-[15px] py-2.5 text-[13px] leading-[1.5] text-ink-black hover:bg-canvas-mist transition-colors duration-[120ms] ease-linear',
+                            isActive ? 'font-medium border-l-2 border-ink-black' : 'font-normal',
                           ].join(' ')}
                         >
                           <Icon name={entry.icon} size={18} />

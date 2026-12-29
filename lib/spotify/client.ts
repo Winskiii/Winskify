@@ -17,6 +17,43 @@ const SPOTIFY_API_BASE = 'https://api.spotify.com/v1';
 const PATH_GUARD_REGEX = /^\/[a-zA-Z0-9/_\-]+$/;
 const FETCH_TIMEOUT_MS = 8_000;
 const INLINE_RETRY_AFTER_MAX_SECONDS = 5;
+const READ_CACHE_TTL_MS = 25_000;
+const READ_CACHE_MAX_ENTRIES = 200;
+
+interface ReadCacheEntry {
+  value: unknown;
+  expiresAtMs: number;
+  userId: string;
+}
+
+const spotifyReadCache = new Map<string, ReadCacheEntry>();
+
+function isReadCacheEligible(method: SpotifyHttpMethod, path: string, isPlayerEndpoint: boolean): boolean {
+  if (process.env.NODE_ENV === 'test') return false;
+  if (method !== 'GET') return false;
+  if (isPlayerEndpoint || path.startsWith('/me/player')) return false;
+  return true;
+}
+
+export function invalidateSpotifyReadCacheForUser(userId: string): void {
+  for (const [key, entry] of spotifyReadCache.entries()) {
+    if (entry.userId === userId) {
+      spotifyReadCache.delete(key);
+    }
+  }
+}
+
+function setReadCache(key: string, userId: string, value: unknown): void {
+  if (spotifyReadCache.size >= READ_CACHE_MAX_ENTRIES) {
+    const oldestKey = spotifyReadCache.keys().next().value;
+    if (oldestKey) spotifyReadCache.delete(oldestKey);
+  }
+  spotifyReadCache.set(key, {
+    value,
+    userId,
+    expiresAtMs: Date.now() + READ_CACHE_TTL_MS,
+  });
+}
 
 export type SpotifyHttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
@@ -104,6 +141,18 @@ export async function spotifyFetch<T>(
   } = opts;
 
   const url = buildSpotifyUrl(path, query);
+  const canUseReadCache = isReadCacheEligible(method, path, isPlayerEndpoint);
+  const readCacheKey = `${userId}:${url}`;
+
+  if (canUseReadCache) {
+    const cached = spotifyReadCache.get(readCacheKey);
+    if (cached && cached.expiresAtMs > Date.now()) {
+      return cached.value as T;
+    }
+    if (cached) spotifyReadCache.delete(readCacheKey);
+  } else if (method !== 'GET') {
+    invalidateSpotifyReadCacheForUser(userId);
+  }
 
   // Check per-user 429 Retry-After gate and fetch access token in parallel
   const [gatedSeconds, tokenResult] = await Promise.all([
@@ -261,6 +310,7 @@ export async function spotifyFetch<T>(
     }
 
     if (!schema) {
+      if (canUseReadCache) setReadCache(readCacheKey, userId, json);
       return json as T;
     }
 
@@ -274,6 +324,9 @@ export async function spotifyFetch<T>(
       throw new SpotifyApiError('upstream', 502, 'Unexpected response from Spotify');
     }
 
+    if (canUseReadCache) {
+      setReadCache(readCacheKey, userId, parsed.data);
+    }
     return parsed.data;
   }
 }

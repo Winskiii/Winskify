@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
-  title: 'listening catalogue — wjs / spotify',
+  title: 'listening catalogue — Winskify',
 };
 
 interface PublicSharePageProps {

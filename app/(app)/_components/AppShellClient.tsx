@@ -88,7 +88,7 @@ export function AppShellClient({
           expiresAt={profile.refreshTokenExpiresAt}
           expiringSoon={profile.refreshTokenExpiringSoon}
         />
-        <main className="flex-1 flex flex-col pb-[66px]">{children}</main>
+        <main className="flex-1 flex flex-col pb-[84px]">{children}</main>
         <Footer withTransportBar />
         <TransportBar />
       </div>

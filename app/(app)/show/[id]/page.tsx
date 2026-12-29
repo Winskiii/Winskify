@@ -9,7 +9,7 @@ import { ShowDetailClient } from '@/app/(app)/show/[id]/_components/ShowDetailCl
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'show — wjs / spotify',
+  title: 'show — Winskify',
   robots: { index: false, follow: false },
 };
 

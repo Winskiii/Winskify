@@ -17,9 +17,12 @@ import {
 } from '@/lib/spotify/schemas';
 import type {
   ArtistDto,
+  ArtistSummaryDto,
+  GenreRankDto,
   PaginatedResponse,
   SnapshotDeltaDto,
   TimeRange,
+  TopGenresResponseDto,
   TrackDto,
 } from '@/lib/types/spotify-dto';
 
@@ -179,6 +182,90 @@ export async function getTopArtists(
     offset: raw.offset ?? offset,
     hasMore: Boolean(raw.next) || offset + items.length < total,
     ...(deltas ? { deltas } : {}),
+  };
+}
+
+/**
+ * Computes weighted top genres from up to 50 top artists for `range`.
+ * Higher-ranked artists contribute proportionally more weight (`total - index`).
+ */
+export async function getTopGenres(
+  userId: string,
+  options: { range?: TimeRange } = {}
+): Promise<TopGenresResponseDto> {
+  const range: TimeRange = options.range ?? 'medium_term';
+  const artistsRes = await getTopArtists(userId, {
+    range,
+    limit: 50,
+    offset: 0,
+    includeDeltas: false,
+  });
+
+  const artists = artistsRes.items;
+  const totalArtists = artists.length;
+  const buckets = new Map<
+    string,
+    { count: number; weight: number; topArtists: ArtistSummaryDto[] }
+  >();
+
+  let totalGenreMentions = 0;
+  let totalWeight = 0;
+
+  artists.forEach((artist, index) => {
+    const rankWeight = Math.max(1, totalArtists - index);
+    const seenForArtist = new Set<string>();
+
+    for (const rawGenre of artist.genres) {
+      const normalized = rawGenre.trim().toLowerCase();
+      if (!normalized || seenForArtist.has(normalized)) continue;
+      seenForArtist.add(normalized);
+
+      totalGenreMentions += 1;
+      totalWeight += rankWeight;
+
+      const existing = buckets.get(normalized);
+      const summary: ArtistSummaryDto = {
+        id: artist.id,
+        name: artist.name,
+        uri: artist.uri,
+        spotifyUrl: artist.spotifyUrl,
+      };
+      if (existing) {
+        existing.count += 1;
+        existing.weight += rankWeight;
+        if (existing.topArtists.length < 4) {
+          existing.topArtists.push(summary);
+        }
+      } else {
+        buckets.set(normalized, {
+          count: 1,
+          weight: rankWeight,
+          topArtists: [summary],
+        });
+      }
+    }
+  });
+
+  const items: GenreRankDto[] = Array.from(buckets.entries())
+    .sort((a, b) => {
+      if (b[1].weight !== a[1].weight) return b[1].weight - a[1].weight;
+      if (b[1].count !== a[1].count) return b[1].count - a[1].count;
+      return a[0].localeCompare(b[0]);
+    })
+    .slice(0, 30)
+    .map(([genre, entry]) => ({
+      genre,
+      count: entry.count,
+      weight: entry.weight,
+      sharePercent:
+        totalWeight > 0 ? Math.max(1, Math.round((entry.weight / totalWeight) * 100)) : 0,
+      topArtists: entry.topArtists,
+    }));
+
+  return {
+    items,
+    artistSampleSize: totalArtists,
+    totalGenreMentions,
   };
 }
 

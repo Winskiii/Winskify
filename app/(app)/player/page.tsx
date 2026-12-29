@@ -6,7 +6,7 @@ import { PlayerClient } from '@/app/(app)/player/_components/PlayerClient';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'player — wjs / spotify',
+  title: 'player — Winskify',
   robots: { index: false, follow: false },
 };
 

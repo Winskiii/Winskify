@@ -10,7 +10,7 @@ import { ArtistDetailClient } from '@/app/(app)/artist/[id]/_components/ArtistDe
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'artist — wjs / spotify',
+  title: 'artist — Winskify',
   robots: { index: false, follow: false },
 };
 

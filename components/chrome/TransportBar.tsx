@@ -27,9 +27,9 @@ export interface TransportBarProps {
 }
 
 /**
- * Signature fixed-bottom 66px Carbon transport bar.
- * Artwork flush-left at 66×66; hairline controls + progress line centered;
- * device picker, queue, and 96px volume slider on the right.
+ * Signature fixed-bottom 84px Carbon transport bar.
+ * Exact 3-column symmetric CSS grid so playback controls + progress bar sit mathematically
+ * centered on screen, with 84×84 flush-left artwork and scroll-wheel volume on the right.
  */
 export function TransportBar({
   previewState,
@@ -51,7 +51,7 @@ export function TransportBar({
 
   const progressMs = useInterpolatedProgress(state);
   const item = state?.item ?? null;
-  const artwork = getItemArtwork(item, 132);
+  const artwork = getItemArtwork(item, 168);
   const secondaryText = getItemSecondaryText(item);
   const durationMs = item?.durationMs ?? 0;
 
@@ -114,35 +114,35 @@ export function TransportBar({
     <aside
       aria-label="playback transport"
       data-surface="carbon"
-      className={`${containerPosition} h-[66px] bg-carbon text-canvas-mist border-t border-canvas-mist/15`}
+      className={`${containerPosition} h-[84px] bg-carbon text-canvas-mist border-t border-canvas-mist/20`}
     >
       {/* Track-change polite announcement for screen readers */}
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement}
       </span>
 
-      <div className="h-full w-full flex items-center justify-between gap-[15px] pr-[15px] md:pr-[33px] lg:pr-[66px]">
-        {/* Flush-left 66×66 artwork + track metadata */}
-        <div className="flex items-center gap-[15px] min-w-0 w-[220px] md:w-[280px] shrink-0 h-full">
+      <div className="h-full w-full grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(420px,560px)_minmax(0,1fr)] items-center gap-[15px] pr-[15px] md:pr-[33px]">
+        {/* Left: Flush-left 84×84 artwork + track metadata */}
+        <div className="flex items-center gap-[15px] min-w-0 h-full pr-2">
           <Link
             href="/player"
             aria-label={item ? `open player for ${item.name}` : 'open player'}
-            className="w-[66px] h-[66px] shrink-0 bg-surface-white/10 block overflow-hidden relative"
+            className="w-[84px] h-[84px] shrink-0 bg-surface-white/10 block overflow-hidden relative hover:opacity-90 transition-opacity duration-[120ms] ease-linear"
           >
             {artwork ? (
               <Image
                 src={artwork}
                 alt={item?.name ?? 'album artwork'}
-                width={66}
-                height={66}
-                className="w-[66px] h-[66px] object-cover block"
+                width={84}
+                height={84}
+                className="w-[84px] h-[84px] object-cover block"
               />
             ) : (
               <div
                 className="w-full h-full flex items-center justify-center border-r border-canvas-mist/15 text-graphite"
                 aria-hidden="true"
               >
-                <Icon name="disc" size={20} />
+                <Icon name="disc" size={24} />
               </div>
             )}
           </Link>
@@ -152,26 +152,26 @@ export function TransportBar({
               <>
                 <Link
                   href="/player"
-                  className="block truncate text-[13px] leading-[1.5] font-light text-canvas-mist hover:underline underline-offset-4"
+                  className="block truncate text-[14px] leading-[1.35] font-medium text-canvas-mist hover:underline underline-offset-4"
                 >
                   {item.name}
                 </Link>
-                <p className="truncate text-[13px] leading-[1.5] font-thin text-graphite">
+                <p className="truncate text-[13px] leading-[1.4] font-normal text-graphite mt-0.5">
                   {secondaryText}
                 </p>
               </>
             ) : (
-              <p className="text-[13px] leading-[1.5] font-thin text-graphite truncate">
+              <p className="text-[13px] leading-[1.5] font-normal text-graphite truncate">
                 nothing playing.
               </p>
             )}
           </div>
         </div>
 
-        {/* Center controls & progress line */}
-        <div className="flex-1 min-w-0 max-w-[560px] flex flex-col items-center justify-center gap-0.5">
+        {/* Center: Mathematically centered enlarged controls + progress line */}
+        <div className="w-full flex flex-col items-center justify-center gap-1.5 px-2">
           {!isPremium ? (
-            <div className="flex items-center gap-2 text-[13px] leading-[1.5] font-thin text-canvas-mist">
+            <div className="flex items-center gap-2 text-[13px] leading-[1.5] font-normal text-canvas-mist">
               <WarningTriangle size="sm" label="spotify premium required" />
               <span className="truncate">playback control needs spotify premium.</span>
             </div>
@@ -200,8 +200,8 @@ export function TransportBar({
           </div>
         </div>
 
-        {/* Right device picker, queue, and volume */}
-        <div className="flex items-center justify-end gap-[15px] shrink-0">
+        {/* Right: Device picker, queue, and scroll-wheel volume */}
+        <div className="flex items-center justify-end gap-[12px] min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -212,10 +212,10 @@ export function TransportBar({
                 ? `playback device: ${state.device.name}`
                 : 'choose playback device'
             }
-            className="inline-flex items-center gap-1.5 min-w-[24px] min-h-[24px] text-[13px] leading-[1.5] font-thin text-canvas-mist hover:opacity-75 cursor-pointer"
+            className="inline-flex items-center gap-2 px-2 min-w-[34px] min-h-[34px] text-[13px] leading-[1.5] font-normal text-canvas-mist hover:bg-canvas-mist/10 hover:text-amber transition-colors duration-[120ms] ease-linear cursor-pointer"
           >
-            <Icon name="device-speaker" size={18} />
-            <span className="hidden lg:inline max-w-[110px] truncate">
+            <Icon name="device-speaker" size={20} />
+            <span className="hidden lg:inline max-w-[140px] truncate">
               {state?.device?.name ?? 'device'}
             </span>
           </button>
@@ -227,15 +227,20 @@ export function TransportBar({
             }}
             aria-label="open queue"
             aria-pressed={isQueueOpen}
-            className="inline-flex items-center justify-center min-w-[24px] min-h-[24px] text-canvas-mist hover:opacity-75 cursor-pointer"
+            className={[
+              'inline-flex items-center justify-center min-w-[34px] min-h-[34px] transition-colors duration-[120ms] ease-linear cursor-pointer',
+              isQueueOpen
+                ? 'bg-canvas-mist text-carbon'
+                : 'text-canvas-mist hover:bg-canvas-mist/10 hover:text-amber',
+            ].join(' ')}
           >
-            <Icon name="queue" size={18} />
+            <Icon name="queue" size={20} />
           </button>
 
           <div className="hidden md:flex items-center">
             <VolumeSlider
               volumePercent={state?.device?.volumePercent ?? null}
-              supportsVolume={state?.device?.supportsVolume ?? false}
+              supportsVolume={state?.device?.supportsVolume ?? Boolean(state?.device)}
               disabled={!isPremium || !state?.device}
               onChange={handleVolume}
               surface="carbon"

@@ -7,7 +7,7 @@ import { RecentClient } from '@/app/(app)/recent/_components/RecentClient';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'recent — wjs / spotify',
+  title: 'recent — Winskify',
   robots: { index: false, follow: false },
 };
 

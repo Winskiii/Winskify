@@ -12,7 +12,7 @@ import { EditPlaylistClient } from '@/app/(app)/playlists/[id]/edit/_components/
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'edit playlist — wjs / spotify',
+  title: 'edit playlist — Winskify',
   robots: { index: false, follow: false },
 };
 

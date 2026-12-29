@@ -5,7 +5,7 @@ import { NewPlaylistForm } from '@/app/(app)/playlists/new/_components/NewPlayli
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'new playlist — wjs / spotify',
+  title: 'new playlist — Winskify',
   robots: { index: false, follow: false },
 };
 

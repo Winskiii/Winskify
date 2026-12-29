@@ -13,7 +13,7 @@ import { DashboardClient } from '@/app/(app)/dashboard/_components/DashboardClie
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'dashboard — wjs / spotify',
+  title: 'dashboard — Winskify',
   robots: { index: false, follow: false },
 };
 

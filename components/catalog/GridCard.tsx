@@ -90,14 +90,14 @@ export function GridCard({
               onPlay();
             }}
             aria-label={playAriaLabel ?? `play ${title}`}
-            className="absolute bottom-0 left-0 z-10 w-[33px] h-[33px] bg-ink-black text-canvas-mist inline-flex items-center justify-center opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 transition-opacity duration-[120ms] ease-linear cursor-pointer"
+            className="absolute bottom-0 left-0 z-10 w-[44px] h-[44px] bg-ink-black text-canvas-mist hover:bg-amber hover:text-ink-black inline-flex items-center justify-center opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 transition-all duration-[120ms] ease-linear cursor-pointer"
           >
-            <Icon name="play" size={14} filled />
+            <Icon name="play" size={18} filled />
           </button>
         ) : null}
       </div>
 
-      <div className="pt-[15px] flex flex-col gap-1 min-w-0">
+      <div className="pt-[18px] pb-[6px] flex flex-col gap-1.5 min-w-0">
         {rank !== undefined ? <RankLabel rank={rank} delta={delta} /> : null}
 
         <div className="flex items-start justify-between gap-2 min-w-0">

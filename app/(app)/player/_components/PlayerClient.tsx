@@ -176,7 +176,7 @@ export function PlayerClient({ initialState }: PlayerClientProps) {
                   <Icon name="device-computer" size={18} />
                   <span className="flex flex-col min-w-0">
                     <span className="text-[13px] leading-[1.5] font-light text-ink-black">
-                      this browser (wjs web player)
+                      this browser (Winskify Web Player)
                     </span>
                     <span className="text-[13px] leading-[1.5] font-thin text-graphite-ink">
                       {webStatus === 'loading'

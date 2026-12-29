@@ -9,7 +9,7 @@ import { AlbumDetailClient } from '@/app/(app)/album/[id]/_components/AlbumDetai
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'album — wjs / spotify',
+  title: 'album — Winskify',
   robots: { index: false, follow: false },
 };
 

@@ -9,7 +9,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'library — wjs / spotify',
+  title: 'library — Winskify',
   robots: { index: false, follow: false },
 };
 

@@ -1,19 +1,20 @@
 import type { Metadata } from 'next';
 import { requirePageUser } from '@/lib/auth/require-user';
 import { getPreferences } from '@/lib/db/preferences';
-import { getTopArtists, getTopTracks } from '@/lib/spotify/endpoints/top';
+import { getTopArtists, getTopGenres, getTopTracks } from '@/lib/spotify/endpoints/top';
 import type {
   ArtistDto,
   SnapshotDeltaDto,
   TimeRange,
+  TopGenresResponseDto,
   TrackDto,
 } from '@/lib/types/spotify-dto';
-import { StatsClient } from '@/app/(app)/stats/_components/StatsClient';
+import { StatsClient, type TopType } from '@/app/(app)/stats/_components/StatsClient';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'stats — wjs / spotify',
+  title: 'stats — Winskify',
   robots: { index: false, follow: false },
 };
 
@@ -22,13 +23,14 @@ interface StatsPageProps {
 }
 
 const VALID_RANGES = new Set<TimeRange>(['short_term', 'medium_term', 'long_term']);
+const VALID_TYPES = new Set<TopType>(['tracks', 'artists', 'genres']);
 
 export default async function StatsPage({ searchParams }: StatsPageProps) {
   const ctx = await requirePageUser('/stats');
   const [sp, prefs] = await Promise.all([searchParams, getPreferences(ctx.userId)]);
 
   const rawType = typeof sp.type === 'string' ? sp.type : 'tracks';
-  const type: 'tracks' | 'artists' = rawType === 'artists' ? 'artists' : 'tracks';
+  const type: TopType = VALID_TYPES.has(rawType as TopType) ? (rawType as TopType) : 'tracks';
 
   const rawRange = typeof sp.range === 'string' ? sp.range : undefined;
   const range: TimeRange =
@@ -38,6 +40,7 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
 
   let initialTracks: TrackDto[] = [];
   let initialArtists: ArtistDto[] = [];
+  let initialGenres: TopGenresResponseDto | null = null;
   let initialDeltas: Record<string, SnapshotDeltaDto> | undefined;
   let initialHasMore = false;
   let initialError: string | null = null;
@@ -53,7 +56,7 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
       initialTracks = res.items;
       initialDeltas = res.deltas;
       initialHasMore = res.hasMore && res.items.length < 50;
-    } else {
+    } else if (type === 'artists') {
       const res = await getTopArtists(ctx.userId, {
         range,
         limit: 24,
@@ -63,6 +66,8 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
       initialArtists = res.items;
       initialDeltas = res.deltas;
       initialHasMore = res.hasMore && res.items.length < 50;
+    } else {
+      initialGenres = await getTopGenres(ctx.userId, { range });
     }
   } catch {
     initialError = 'could not load stats right now. try again shortly.';
@@ -74,6 +79,7 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
       initialRange={range}
       initialTracks={initialTracks}
       initialArtists={initialArtists}
+      initialGenres={initialGenres}
       initialDeltas={initialDeltas}
       initialHasMore={initialHasMore}
       initialError={initialError}

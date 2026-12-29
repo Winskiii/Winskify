@@ -177,7 +177,7 @@ export default async function LandingPage({ searchParams }: LandingPageProps) {
                 <div className="inline-flex items-center gap-2.5 px-2.5 py-1 border border-canvas-mist/20 mb-[22px]">
                   <span className="inline-block w-[6px] h-[6px] bg-amber" aria-hidden="true" />
                   <span className="mono-label text-canvas-mist">
-                    WJS-01 · SPOTIFY PERSONAL TIER
+                    WINSKIFY · SPOTIFY PERSONAL TIER
                   </span>
                 </div>
 
@@ -329,7 +329,7 @@ export default async function LandingPage({ searchParams }: LandingPageProps) {
             </div>
 
             <div className="pt-[22px] border-t border-canvas-mist/15 flex flex-wrap items-center justify-between gap-[15px]">
-              <p className="mono-label text-graphite">WJS / SPOTIFY · INDUSTRIAL LISTENING CATALOGUE</p>
+              <p className="mono-label text-graphite">WINSKIFY · INDUSTRIAL LISTENING CATALOGUE</p>
               <p className="mono-label text-graphite">ALLOWLISTED OWNER LOGIN · PUBLIC SHARE READY</p>
             </div>
           </div>

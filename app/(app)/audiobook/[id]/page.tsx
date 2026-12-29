@@ -9,7 +9,7 @@ import { AudiobookDetailClient } from '@/app/(app)/audiobook/[id]/_components/Au
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'audiobook — wjs / spotify',
+  title: 'audiobook — Winskify',
   robots: { index: false, follow: false },
 };
 

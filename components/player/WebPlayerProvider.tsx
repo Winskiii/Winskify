@@ -157,7 +157,7 @@ function mapSdkStateToPlaybackDto(
     currentlyPlayingType: mappedTrack ? 'track' : 'unknown',
     device: {
       id: deviceId,
-      name: 'wjs web player',
+      name: 'Winskify Web Player',
       type: 'Computer',
       isActive: true,
       isRestricted: false,
@@ -262,7 +262,7 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
     };
 
     const player = new window.Spotify.Player({
-      name: 'wjs web player',
+      name: 'Winskify Web Player',
       volume: 0.5,
       getOAuthToken: (cb) => {
         void fetchSdkToken(authRetriedRef.current)
@@ -314,7 +314,7 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
       })
         .then(() => {
           void queryClient.invalidateQueries({ queryKey: queryKeys.player.devices() });
-          showToast('switched to wjs web player');
+          showToast('switched to Winskify Web Player');
         })
         .catch(() => {
           showToast('web player ready — select play to start');
@@ -434,7 +434,7 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
       })
         .then(() => {
           setSdkState(true, deviceIdRef.current);
-          showToast('switched to wjs web player');
+          showToast('switched to Winskify Web Player');
         })
         .catch((err) => {
           showToast({ message: humanizeApiError(err), variant: 'warning' });

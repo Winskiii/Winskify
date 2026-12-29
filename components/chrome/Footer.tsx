@@ -20,7 +20,7 @@ export function Footer({
     <footer
       data-surface="carbon"
       className={`w-full bg-carbon text-canvas-mist py-[33px] ${
-        withTransportBar ? 'pb-[99px]' : ''
+        withTransportBar ? 'pb-[117px]' : ''
       }`.trim()}
     >
       <div className="max-w-[1200px] mx-auto px-[15px] md:px-[33px] lg:px-[66px] flex flex-col sm:flex-row sm:items-center justify-between gap-[15px]">

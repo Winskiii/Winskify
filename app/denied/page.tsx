@@ -4,7 +4,7 @@ import { Footer } from '@/components/chrome/Footer';
 import { WarningTriangle } from '@/components/ui/WarningTriangle';
 
 export const metadata = {
-  title: 'access denied — wjs / spotify',
+  title: 'access denied — Winskify',
   robots: { index: false, follow: false },
 };
 

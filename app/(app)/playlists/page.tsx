@@ -7,7 +7,7 @@ import { PlaylistsClient } from '@/app/(app)/playlists/_components/PlaylistsClie
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'playlists — wjs / spotify',
+  title: 'playlists — Winskify',
   robots: { index: false, follow: false },
 };
 

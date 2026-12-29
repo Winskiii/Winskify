@@ -15,7 +15,7 @@ import { SettingsClient } from '@/app/(app)/settings/_components/SettingsClient'
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'settings — wjs / spotify',
+  title: 'settings — Winskify',
   robots: { index: false, follow: false },
 };
 

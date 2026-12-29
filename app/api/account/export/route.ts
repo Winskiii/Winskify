@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     });
 
     const dateStr = new Date().toISOString().slice(0, 10);
-    const filename = sanitizeSingleLine(`wjs-spotify-export-${dateStr}.json`, 80);
+    const filename = sanitizeSingleLine(`winskify-export-${dateStr}.json`, 80);
 
     return new NextResponse(JSON.stringify(payload, null, 2), {
       status: 200,

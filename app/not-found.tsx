@@ -3,7 +3,7 @@ import { TopNav } from '@/components/chrome/TopNav';
 import { Footer } from '@/components/chrome/Footer';
 
 export const metadata = {
-  title: 'not found — wjs / spotify',
+  title: 'not found — Winskify',
   robots: { index: false, follow: false },
 };
 
