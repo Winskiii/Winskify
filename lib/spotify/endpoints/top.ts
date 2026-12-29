@@ -5,8 +5,10 @@ import {
   hasSnapshotToday,
   upsertSnapshot,
 } from '@/lib/db/snapshots';
+import { enrichArtistGenresViaItunes } from '@/lib/enrichment/genres';
 import { log } from '@/lib/log';
 import { spotifyFetch } from '@/lib/spotify/client';
+import { getRecentlyPlayed } from '@/lib/spotify/endpoints/recent';
 import { isSpotifyId } from '@/lib/spotify/ids';
 import {
   mapArtist,
@@ -18,10 +20,14 @@ import {
 import type {
   ArtistDto,
   ArtistSummaryDto,
+  DecadeCountDto,
   GenreRankDto,
+  ListeningInsightsDto,
   PaginatedResponse,
+  ReplayTrackDto,
   SnapshotDeltaDto,
   TimeRange,
+  TopAlbumInsightDto,
   TopGenresResponseDto,
   TrackDto,
 } from '@/lib/types/spotify-dto';
@@ -187,7 +193,8 @@ export async function getTopArtists(
 
 /**
  * Computes weighted top genres from up to 50 top artists for `range`.
- * Higher-ranked artists contribute proportionally more weight (`total - index`).
+ * Uses Spotify's `artist.genres` first; when Spotify's 2026 Personal tier omits genres,
+ * automatically enriches via Apple's iTunes Music catalog (cached 7 days).
  */
 export async function getTopGenres(
   userId: string,
@@ -203,6 +210,20 @@ export async function getTopGenres(
 
   const artists = artistsRes.items;
   const totalArtists = artists.length;
+  const hasSpotifyGenres = artists.some((a) => a.genres.length > 0);
+
+  let source: TopGenresResponseDto['source'] = 'none';
+  let enrichedByName = new Map<string, string[]>();
+
+  if (hasSpotifyGenres) {
+    source = 'spotify';
+  } else if (artists.length > 0) {
+    enrichedByName = await enrichArtistGenresViaItunes(artists.map((a) => a.name));
+    if (enrichedByName.size > 0) {
+      source = 'itunes';
+    }
+  }
+
   const buckets = new Map<
     string,
     { count: number; weight: number; topArtists: ArtistSummaryDto[] }
@@ -214,8 +235,12 @@ export async function getTopGenres(
   artists.forEach((artist, index) => {
     const rankWeight = Math.max(1, totalArtists - index);
     const seenForArtist = new Set<string>();
+    const artistGenres =
+      artist.genres.length > 0
+        ? artist.genres
+        : (enrichedByName.get(artist.name.trim().toLowerCase()) ?? []);
 
-    for (const rawGenre of artist.genres) {
+    for (const rawGenre of artistGenres) {
       const normalized = rawGenre.trim().toLowerCase();
       if (!normalized || seenForArtist.has(normalized)) continue;
       seenForArtist.add(normalized);
@@ -266,6 +291,160 @@ export async function getTopGenres(
     items,
     artistSampleSize: totalArtists,
     totalGenreMentions,
+    source: items.length > 0 ? source : 'none',
+  };
+}
+
+function parseReleaseYear(releaseDate: string | undefined): number | null {
+  if (!releaseDate) return null;
+  const match = /^(\d{4})/.exec(releaseDate);
+  if (!match?.[1]) return null;
+  const yr = Number.parseInt(match[1], 10);
+  if (!Number.isFinite(yr) || yr < 1900 || yr > 2100) return null;
+  return yr;
+}
+
+/**
+ * Computes rich listening analytics purely from available 2026 Spotify endpoints:
+ * Top 50 tracks + last 50 recently played tracks.
+ */
+export async function getListeningInsights(
+  userId: string,
+  options: { range?: TimeRange } = {}
+): Promise<ListeningInsightsDto> {
+  const range: TimeRange = options.range ?? 'medium_term';
+
+  const [tracksSettled, recentSettled] = await Promise.allSettled([
+    getTopTracks(userId, { range, limit: 50, offset: 0, includeDeltas: false }),
+    getRecentlyPlayed(userId, { limit: 50 }),
+  ]);
+
+  const tracks = tracksSettled.status === 'fulfilled' ? tracksSettled.value.items : [];
+  const recent = recentSettled.status === 'fulfilled' ? recentSettled.value.items : [];
+
+  const artistIds = new Set<string>();
+  const albumMap = new Map<string, TopAlbumInsightDto>();
+  const decadeCounts = new Map<number, number>();
+
+  let totalDurationMs = 0;
+  let explicitCount = 0;
+  let shortestTrack: ListeningInsightsDto['shortestTrack'] = null;
+  let longestTrack: ListeningInsightsDto['longestTrack'] = null;
+  let oldestTrack: ListeningInsightsDto['oldestTrack'] = null;
+  let newestTrack: ListeningInsightsDto['newestTrack'] = null;
+
+  tracks.forEach((track, idx) => {
+    const primaryArtist = track.artists.map((a) => a.name).join(', ') || 'Unknown';
+    for (const artist of track.artists) {
+      if (artist.id) artistIds.add(artist.id);
+    }
+
+    if (track.explicit) explicitCount += 1;
+
+    if (track.durationMs > 0) {
+      totalDurationMs += track.durationMs;
+      if (!shortestTrack || track.durationMs < shortestTrack.durationMs) {
+        shortestTrack = {
+          id: track.id,
+          name: track.name,
+          artist: primaryArtist,
+          durationMs: track.durationMs,
+        };
+      }
+      if (!longestTrack || track.durationMs > longestTrack.durationMs) {
+        longestTrack = {
+          id: track.id,
+          name: track.name,
+          artist: primaryArtist,
+          durationMs: track.durationMs,
+        };
+      }
+    }
+
+    const year = parseReleaseYear(track.album.releaseDate);
+    if (year !== null) {
+      const decade = Math.floor(year / 10) * 10;
+      decadeCounts.set(decade, (decadeCounts.get(decade) ?? 0) + 1);
+      if (!oldestTrack || year < oldestTrack.releaseYear) {
+        oldestTrack = { id: track.id, name: track.name, artist: primaryArtist, releaseYear: year };
+      }
+      if (!newestTrack || year > newestTrack.releaseYear) {
+        newestTrack = { id: track.id, name: track.name, artist: primaryArtist, releaseYear: year };
+      }
+    }
+
+    if (track.album.id) {
+      const weight = Math.max(1, tracks.length - idx);
+      const existing = albumMap.get(track.album.id);
+      if (existing) {
+        existing.trackCount += 1;
+        existing.score += weight;
+      } else {
+        albumMap.set(track.album.id, {
+          id: track.album.id,
+          name: track.album.name,
+          uri: track.album.uri,
+          spotifyUrl: track.album.spotifyUrl,
+          artistNames: primaryArtist,
+          releaseDate: track.album.releaseDate ?? '',
+          imageUrl: track.album.images[0]?.url ?? null,
+          trackCount: 1,
+          score: weight,
+        });
+      }
+    }
+  });
+
+  const decadeTotal = Array.from(decadeCounts.values()).reduce((sum, n) => sum + n, 0);
+  const decades: DecadeCountDto[] = Array.from(decadeCounts.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([decade, count]) => ({
+      decade: `${decade}s`,
+      count,
+      percent: decadeTotal > 0 ? Math.round((count / decadeTotal) * 100) : 0,
+    }));
+
+  const topAlbums = Array.from(albumMap.values())
+    .sort((a, b) => {
+      if (b.trackCount !== a.trackCount) return b.trackCount - a.trackCount;
+      return b.score - a.score;
+    })
+    .slice(0, 9);
+
+  // Recent replay intensity
+  const replayMap = new Map<string, ReplayTrackDto>();
+  const recentPlayedAt: string[] = [];
+  for (const play of recent) {
+    if (play.playedAt) recentPlayedAt.push(play.playedAt);
+    const key = play.track.id || play.track.uri;
+    const existing = replayMap.get(key);
+    if (existing) {
+      existing.playCount += 1;
+    } else {
+      replayMap.set(key, { track: play.track, playCount: 1 });
+    }
+  }
+
+  const mostReplayedRecent = Array.from(replayMap.values())
+    .filter((entry) => entry.playCount >= 2)
+    .sort((a, b) => b.playCount - a.playCount)
+    .slice(0, 8);
+
+  return {
+    sampleTracks: tracks.length,
+    uniqueArtists: artistIds.size,
+    uniqueAlbums: albumMap.size,
+    averageDurationMs: tracks.length > 0 ? Math.round(totalDurationMs / tracks.length) : 0,
+    totalDurationMs,
+    explicitPercent: tracks.length > 0 ? Math.round((explicitCount / tracks.length) * 100) : 0,
+    shortestTrack,
+    longestTrack,
+    oldestTrack,
+    newestTrack,
+    decades,
+    topAlbums,
+    mostReplayedRecent,
+    recentPlayedAt,
   };
 }
 

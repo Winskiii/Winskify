@@ -2,6 +2,7 @@
 
 import type { ComponentType, SVGProps } from 'react';
 import {
+  AlignLeft,
   ArrowDown,
   ArrowUp,
   BarChart2,
@@ -11,6 +12,7 @@ import {
   Clock,
   Copy,
   Disc3,
+  Download,
   ExternalLink,
   Heart,
   Home,
@@ -78,7 +80,9 @@ export type IconName =
   | 'arrow-down'
   | 'chevron-right'
   | 'chevron-down'
-  | 'disc';
+  | 'disc'
+  | 'lyrics'
+  | 'download';
 
 type LucideLikeIcon = ComponentType<
   SVGProps<SVGSVGElement> & {
@@ -126,6 +130,8 @@ const ICON_MAP: Record<IconName, LucideLikeIcon> = {
   'chevron-right': ChevronRight,
   'chevron-down': ChevronDown,
   disc: Disc3,
+  lyrics: AlignLeft,
+  download: Download,
 };
 
 export interface IconProps {

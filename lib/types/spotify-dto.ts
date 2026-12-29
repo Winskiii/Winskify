@@ -336,6 +336,62 @@ export interface TopGenresResponseDto {
   items: GenreRankDto[];
   artistSampleSize: number;
   totalGenreMentions: number;
+  source: 'spotify' | 'itunes' | 'none';
+}
+
+export interface TopAlbumInsightDto {
+  id: string;
+  name: string;
+  uri: string;
+  spotifyUrl: string;
+  artistNames: string;
+  releaseDate: string;
+  imageUrl: string | null;
+  trackCount: number;
+  score: number;
+}
+
+export interface DecadeCountDto {
+  decade: string;
+  count: number;
+  percent: number;
+}
+
+export interface ReplayTrackDto {
+  track: TrackDto;
+  playCount: number;
+}
+
+export interface ListeningInsightsDto {
+  sampleTracks: number;
+  uniqueArtists: number;
+  uniqueAlbums: number;
+  averageDurationMs: number;
+  totalDurationMs: number;
+  explicitPercent: number;
+  shortestTrack: { id: string; name: string; artist: string; durationMs: number } | null;
+  longestTrack: { id: string; name: string; artist: string; durationMs: number } | null;
+  oldestTrack: { id: string; name: string; artist: string; releaseYear: number } | null;
+  newestTrack: { id: string; name: string; artist: string; releaseYear: number } | null;
+  decades: DecadeCountDto[];
+  topAlbums: TopAlbumInsightDto[];
+  mostReplayedRecent: ReplayTrackDto[];
+  recentPlayedAt: string[];
+}
+
+export interface LyricLineDto {
+  timeMs: number;
+  text: string;
+}
+
+export interface LyricsResponseDto {
+  found: boolean;
+  instrumental: boolean;
+  trackName: string;
+  artistName: string;
+  synced: LyricLineDto[];
+  plain: string | null;
+  source: 'lrclib' | 'none';
 }
 
 export interface PublicShareConfigDto {

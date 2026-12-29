@@ -63,6 +63,8 @@ export interface PlayerRuntimeContextValue {
   setDevicePickerOpen: (open: boolean) => void;
   isQueueOpen: boolean;
   setQueueOpen: (open: boolean) => void;
+  isLyricsOpen: boolean;
+  setLyricsOpen: (open: boolean) => void;
   currentUserId: string | null;
 }
 
@@ -80,6 +82,8 @@ const PlayerRuntimeContext = createContext<PlayerRuntimeContextValue>({
   setDevicePickerOpen: () => undefined,
   isQueueOpen: false,
   setQueueOpen: () => undefined,
+  isLyricsOpen: false,
+  setLyricsOpen: () => undefined,
   currentUserId: null,
 });
 
@@ -103,6 +107,7 @@ export function PlayerRuntimeProvider({
   const [sdkDeviceId, setSdkDeviceId] = useState<string | null>(null);
   const [isDevicePickerOpen, setDevicePickerOpen] = useState(false);
   const [isQueueOpen, setQueueOpen] = useState(false);
+  const [isLyricsOpen, setLyricsOpen] = useState(false);
   const sdkControllerRef = useRef<SdkLocalController | null>(null);
 
   const isPremium = initialPremium && !downgradedToFree;
@@ -137,6 +142,8 @@ export function PlayerRuntimeProvider({
       setDevicePickerOpen,
       isQueueOpen,
       setQueueOpen,
+      isLyricsOpen,
+      setLyricsOpen,
       currentUserId,
     }),
     [
@@ -151,6 +158,7 @@ export function PlayerRuntimeProvider({
       getSdkController,
       isDevicePickerOpen,
       isQueueOpen,
+      isLyricsOpen,
       currentUserId,
     ]
   );

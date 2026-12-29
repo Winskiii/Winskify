@@ -12,6 +12,7 @@ import { WebPlayerProvider } from '@/components/player/WebPlayerProvider';
 import { KeyboardShortcuts } from '@/components/player/KeyboardShortcuts';
 import { DevicePicker } from '@/components/player/DevicePicker';
 import { QueueModal } from '@/components/player/QueuePanel';
+import { LyricsModal } from '@/components/player/LyricsModal';
 import { OfflineBanner } from '@/components/chrome/OfflineBanner';
 import type { UserPreferencesDto } from '@/lib/types/spotify-dto';
 
@@ -85,6 +86,7 @@ export function AppProviders({
             {children}
             <DevicePicker />
             <QueueModal />
+            <LyricsModal />
 
             <Modal
               open={reauthMessage !== null}

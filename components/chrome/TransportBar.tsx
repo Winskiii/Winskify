@@ -42,6 +42,8 @@ export function TransportBar({
     setDevicePickerOpen,
     setQueueOpen,
     isQueueOpen,
+    setLyricsOpen,
+    isLyricsOpen,
   } = usePlayerRuntime();
   const isPremium = previewPremium ?? runtimePremium;
 
@@ -218,6 +220,24 @@ export function TransportBar({
             <span className="hidden lg:inline max-w-[140px] truncate">
               {state?.device?.name ?? 'device'}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!isPreview) setLyricsOpen(!isLyricsOpen);
+            }}
+            aria-label="open synced lyrics"
+            aria-pressed={isLyricsOpen}
+            title="synced lyrics"
+            className={[
+              'inline-flex items-center justify-center min-w-[34px] min-h-[34px] transition-colors duration-[120ms] ease-linear cursor-pointer',
+              isLyricsOpen
+                ? 'bg-canvas-mist text-carbon'
+                : 'text-canvas-mist hover:bg-canvas-mist/10 hover:text-amber',
+            ].join(' ')}
+          >
+            <Icon name="lyrics" size={20} />
           </button>
 
           <button

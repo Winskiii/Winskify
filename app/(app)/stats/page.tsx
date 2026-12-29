@@ -1,9 +1,15 @@
 import type { Metadata } from 'next';
 import { requirePageUser } from '@/lib/auth/require-user';
 import { getPreferences } from '@/lib/db/preferences';
-import { getTopArtists, getTopGenres, getTopTracks } from '@/lib/spotify/endpoints/top';
+import {
+  getListeningInsights,
+  getTopArtists,
+  getTopGenres,
+  getTopTracks,
+} from '@/lib/spotify/endpoints/top';
 import type {
   ArtistDto,
+  ListeningInsightsDto,
   SnapshotDeltaDto,
   TimeRange,
   TopGenresResponseDto,
@@ -23,7 +29,7 @@ interface StatsPageProps {
 }
 
 const VALID_RANGES = new Set<TimeRange>(['short_term', 'medium_term', 'long_term']);
-const VALID_TYPES = new Set<TopType>(['tracks', 'artists', 'genres']);
+const VALID_TYPES = new Set<TopType>(['tracks', 'artists', 'genres', 'insights']);
 
 export default async function StatsPage({ searchParams }: StatsPageProps) {
   const ctx = await requirePageUser('/stats');
@@ -41,6 +47,7 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
   let initialTracks: TrackDto[] = [];
   let initialArtists: ArtistDto[] = [];
   let initialGenres: TopGenresResponseDto | null = null;
+  let initialInsights: ListeningInsightsDto | null = null;
   let initialDeltas: Record<string, SnapshotDeltaDto> | undefined;
   let initialHasMore = false;
   let initialError: string | null = null;
@@ -66,8 +73,10 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
       initialArtists = res.items;
       initialDeltas = res.deltas;
       initialHasMore = res.hasMore && res.items.length < 50;
-    } else {
+    } else if (type === 'genres') {
       initialGenres = await getTopGenres(ctx.userId, { range });
+    } else {
+      initialInsights = await getListeningInsights(ctx.userId, { range });
     }
   } catch {
     initialError = 'could not load stats right now. try again shortly.';
@@ -80,6 +89,7 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
       initialTracks={initialTracks}
       initialArtists={initialArtists}
       initialGenres={initialGenres}
+      initialInsights={initialInsights}
       initialDeltas={initialDeltas}
       initialHasMore={initialHasMore}
       initialError={initialError}
