@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch, humanizeApiError } from '@/lib/query/api';
 import {
@@ -44,7 +43,6 @@ export interface SearchClientProps {
 const ALL_TYPES_PARAM = 'track,artist,album,playlist,show,episode,audiobook';
 
 export function SearchClient({ initialQuery, initialType }: SearchClientProps) {
-  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const { isPremium } = usePlayerRuntime();
   const { data: playerState } = usePlayerState();
@@ -75,7 +73,7 @@ export function SearchClient({ initialQuery, initialType }: SearchClientProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Debounce 300ms and sync URL (?q=&type=)
+  // Debounce 300ms and sync URL (?q=&type=) without triggering an RSC round-trip
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const trimmed = inputValue.trim();
@@ -85,11 +83,13 @@ export function SearchClient({ initialQuery, initialType }: SearchClientProps) {
       if (trimmed) params.set('q', trimmed);
       if (filterType !== 'all') params.set('type', filterType);
       const qs = params.toString();
-      router.replace(qs ? `/search?${qs}` : '/search', { scroll: false });
+      if (typeof window !== 'undefined') {
+        window.history.replaceState(null, '', qs ? `/search?${qs}` : '/search');
+      }
     }, 300);
 
     return () => window.clearTimeout(timer);
-  }, [inputValue, filterType, router]);
+  }, [inputValue, filterType]);
 
   const canSearch = debouncedQuery.length >= 2;
   const typesParam = filterType === 'all' ? ALL_TYPES_PARAM : filterType;

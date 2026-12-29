@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import Image from 'next/image';
-import { getBestImageUrl } from '@/lib/query/format';
+import { formatTotalDuration, getBestImageUrl } from '@/lib/query/format';
 import {
   usePlayerAction,
   usePlayerRuntime,
@@ -31,6 +31,8 @@ export interface ArtistDetailClientProps {
   albums: AlbumSummaryDto[];
   topTracks: TrackDto[];
   topTracksAvailable: boolean;
+  topTracksSource?: 'spotify' | 'spotify_search' | 'itunes' | 'none';
+  listeningStats?: { loggedPlayCount: number; loggedDurationMs: number };
   initialFollowing: boolean;
 }
 
@@ -39,6 +41,8 @@ export function ArtistDetailClient({
   albums,
   topTracks,
   topTracksAvailable,
+  topTracksSource = 'spotify',
+  listeningStats,
   initialFollowing,
 }: ArtistDetailClientProps) {
   const { isPremium } = usePlayerRuntime();
@@ -47,8 +51,12 @@ export function ArtistDetailClient({
   const { following, toggleFollow, isPending } = useFollowTarget(initialFollowing);
   const { toggleSaved } = useToggleSaved();
 
-  const trackUris = useMemo(() => topTracks.map((t) => t.uri), [topTracks]);
-  const savedMap = useSavedMap(trackUris, topTracksAvailable && topTracks.length > 0);
+  const playableSpotifyTracks = useMemo(
+    () => topTracks.filter((t) => !t.isLocal && t.uri.startsWith('spotify:track:')),
+    [topTracks]
+  );
+  const trackUris = useMemo(() => playableSpotifyTracks.map((t) => t.uri), [playableSpotifyTracks]);
+  const savedMap = useSavedMap(trackUris, topTracksAvailable && trackUris.length > 0);
 
   const imageUrl = getBestImageUrl(artist.images, 480);
 
@@ -96,6 +104,9 @@ export function ArtistDetailClient({
               {artist.followersTotal !== undefined
                 ? `${artist.genres.length > 0 ? ' · ' : ''}${artist.followersTotal.toLocaleString('en-US')} followers`
                 : null}
+              {listeningStats && listeningStats.loggedPlayCount > 0
+                ? `${artist.genres.length > 0 || artist.followersTotal !== undefined ? ' · ' : ''}${formatTotalDuration(listeningStats.loggedDurationMs)} listened (${listeningStats.loggedPlayCount} ${listeningStats.loggedPlayCount === 1 ? 'play' : 'plays'})`
+                : null}
             </p>
 
             <div className="flex flex-wrap items-center gap-[15px] pt-1">
@@ -128,44 +139,56 @@ export function ArtistDetailClient({
       {/* Top Tracks + Discography */}
       <div className="w-full max-w-[1200px] mx-auto px-[15px] md:px-[33px] lg:px-[66px] py-[66px] flex flex-col gap-[66px]">
         <section aria-label="top tracks" className="flex flex-col gap-[15px]">
-          <div className="border-b border-ink-black pb-2 flex items-baseline justify-between">
+          <div className="border-b border-ink-black pb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[19px] leading-[1.15] font-light text-ink-black">
               top tracks
             </h2>
-            {topTracksAvailable ? (
+            {topTracksAvailable && topTracks.length > 0 ? (
               <span className="mono-label text-graphite-ink">
                 {topTracks.length} TRACKS
+                {topTracksSource === 'spotify_search'
+                  ? ' · POPULAR ON SPOTIFY'
+                  : topTracksSource === 'itunes'
+                    ? ' · VIA APPLE CATALOG'
+                    : ''}
               </span>
             ) : null}
           </div>
 
-          {!topTracksAvailable ? (
+          {!topTracksAvailable || topTracks.length === 0 ? (
             <p className="text-[13px] leading-[1.5] font-thin text-graphite-ink py-[15px] border-b border-steel-gray">
-              not available on this api tier.
+              no top tracks found for this artist right now.
             </p>
           ) : (
             <TrackList
               currentTrackUri={playerState?.item?.uri ?? null}
               emptyMessage="no top tracks available for this artist."
               items={topTracks.map((track, idx) => {
-                const isSaved = Boolean(savedMap[track.uri]);
+                const isSpotifyTrack = !track.isLocal && track.uri.startsWith('spotify:track:');
+                const isSaved = isSpotifyTrack && Boolean(savedMap[track.uri]);
                 return {
                   key: track.id,
                   track,
                   isSaved,
-                  onToggleSave: () =>
-                    toggleSaved({
-                      uri: track.uri,
-                      currentlySaved: isSaved,
-                      label: track.name,
-                    }),
-                  onPlay: isPremium
+                  onToggleSave: isSpotifyTrack
                     ? () =>
-                        mutatePlayerAction({
-                          action: 'play',
-                          uris: topTracks.slice(idx, idx + 100).map((t) => t.uri),
+                        toggleSaved({
+                          uri: track.uri,
+                          currentlySaved: isSaved,
+                          label: track.name,
                         })
                     : undefined,
+                  onPlay:
+                    isPremium && isSpotifyTrack
+                      ? () =>
+                          mutatePlayerAction({
+                            action: 'play',
+                            uris: topTracks
+                              .slice(idx, idx + 100)
+                              .filter((t) => !t.isLocal && t.uri.startsWith('spotify:track:'))
+                              .map((t) => t.uri),
+                          })
+                      : undefined,
                   actionMenu: (
                     <ItemActionMenu
                       itemType="track"
@@ -173,6 +196,7 @@ export function ArtistDetailClient({
                       name={track.name}
                       uri={track.uri}
                       spotifyUrl={track.spotifyUrl}
+                      isLocal={!isSpotifyTrack}
                     />
                   ),
                 };

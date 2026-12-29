@@ -162,12 +162,13 @@ export async function getTopTracks(
 
 export async function getTopArtists(
   userId: string,
-  options: TopQueryOptions = {}
+  options: TopQueryOptions & { includeStats?: boolean } = {}
 ): Promise<TopArtistsResponse> {
   const range: TimeRange = options.range ?? 'medium_term';
   const limit = clampLimit(options.limit, 20);
   const offset = clampOffset(options.offset);
   const includeDeltas = options.includeDeltas ?? true;
+  const includeStats = options.includeStats ?? false;
 
   const raw = await spotifyFetch(userId, '/me/top/artists', {
     query: { time_range: range, limit, offset },
@@ -175,10 +176,79 @@ export async function getTopArtists(
     capability: 'topItems',
   });
 
-  const items = raw.items
+  let items = raw.items
     .filter((a): a is NonNullable<typeof a> => a !== null)
     .map(mapArtist);
   const total = raw.total ?? items.length;
+
+  if (includeStats && items.length > 0) {
+    const [topTracksRes, mergedPlaysRes, enrichedGenres] = await Promise.all([
+      getTopTracks(userId, { range, limit: 50, offset: 0, includeDeltas: false }).catch(() => ({
+        items: [] as TrackDto[],
+      })),
+      getMergedTimestampedPlays(userId, range).catch(() => null),
+      items.some((a) => a.genres.length === 0)
+        ? enrichArtistGenresViaItunes(
+            items.filter((a) => a.genres.length === 0).map((a) => a.name)
+          ).catch(() => new Map<string, string[]>())
+        : Promise.resolve(new Map<string, string[]>()),
+    ]);
+
+    const topTracksByArtist = new Map<string, { count: number; durationMs: number }>();
+    for (const track of topTracksRes.items) {
+      for (const a of track.artists) {
+        const key = a.id || a.name.trim().toLowerCase();
+        if (!key) continue;
+        const existing = topTracksByArtist.get(key);
+        if (existing) {
+          existing.count += 1;
+          existing.durationMs += Math.max(0, track.durationMs || 0);
+        } else {
+          topTracksByArtist.set(key, {
+            count: 1,
+            durationMs: Math.max(0, track.durationMs || 0),
+          });
+        }
+      }
+    }
+
+    const playsByArtist = new Map<string, { count: number; durationMs: number }>();
+    for (const play of mergedPlaysRes?.plays ?? []) {
+      const idKey = play.artistId;
+      const nameKey = play.artistName.trim().toLowerCase();
+      const dur = Math.max(0, play.durationMs || 0);
+      for (const key of new Set([idKey, nameKey].filter(Boolean))) {
+        const existing = playsByArtist.get(key);
+        if (existing) {
+          existing.count += 1;
+          existing.durationMs += dur;
+        } else {
+          playsByArtist.set(key, { count: 1, durationMs: dur });
+        }
+      }
+    }
+
+    items = items.map((artist) => {
+      const nameKey = artist.name.trim().toLowerCase();
+      const topStats =
+        topTracksByArtist.get(artist.id) ?? topTracksByArtist.get(nameKey);
+      const playStats =
+        playsByArtist.get(artist.id) ?? playsByArtist.get(nameKey);
+      const genres =
+        artist.genres.length > 0
+          ? artist.genres
+          : (enrichedGenres.get(nameKey) ?? []);
+
+      return {
+        ...artist,
+        genres,
+        topTracksCount: topStats?.count ?? 0,
+        topTracksDurationMs: topStats?.durationMs ?? 0,
+        loggedPlayCount: playStats?.count ?? 0,
+        loggedDurationMs: playStats?.durationMs ?? 0,
+      };
+    });
+  }
 
   const deltas = includeDeltas
     ? await computeDeltas(

@@ -48,6 +48,7 @@ export async function GET(request: NextRequest) {
               range: parsed.range,
               offset: parsed.offset,
               limit: parsed.limit,
+              includeStats: true,
             })
           : parsed.type === 'genres'
             ? await getTopGenres(ctx.userId, {

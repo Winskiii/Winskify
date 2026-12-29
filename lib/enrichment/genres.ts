@@ -16,6 +16,33 @@ const itunesResponseSchema = z.object({
   results: z.array(itunesArtistSchema).optional(),
 });
 
+const itunesSongSchema = z.object({
+  trackId: z.number().optional(),
+  trackName: z.string().optional(),
+  artistName: z.string().optional(),
+  collectionName: z.string().optional(),
+  trackTimeMillis: z.number().optional(),
+  trackExplicitness: z.string().optional(),
+  releaseDate: z.string().optional(),
+});
+
+const itunesSongResponseSchema = z.object({
+  results: z.array(itunesSongSchema).optional(),
+});
+
+export interface ItunesTopSong {
+  id: string;
+  name: string;
+  artistName: string;
+  albumName: string;
+  durationMs: number;
+  explicit: boolean;
+  releaseDate: string;
+}
+
+const topSongsCache = new Map<string, { songs: ItunesTopSong[]; expiresAtMs: number }>();
+const TOP_SONGS_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
 interface CachedGenre {
   genres: string[];
   expiresAtMs: number;
@@ -101,7 +128,7 @@ export async function enrichArtistGenresViaItunes(
 
   const uniqueNames = Array.from(
     new Set(artistNames.map((n) => n.trim()).filter((n) => n.length > 0))
-  ).slice(0, 35);
+  ).slice(0, 50);
 
   let cursor = 0;
   const worker = async () => {
@@ -124,4 +151,79 @@ export async function enrichArtistGenresViaItunes(
   await Promise.all(workers);
 
   return out;
+}
+
+/**
+ * Fetches popular tracks for an artist from Apple's public iTunes Music Search catalog
+ * (free, zero API key, hardcoded HTTPS origin SB-4 safe, cached 24 hours).
+ */
+export async function fetchArtistTopSongsViaItunes(
+  artistName: string,
+  limit = 10
+): Promise<ItunesTopSong[]> {
+  if (process.env.NODE_ENV === 'test') return [];
+  const key = normalizeKey(artistName);
+  if (!key) return [];
+
+  const now = Date.now();
+  const cached = topSongsCache.get(key);
+  if (cached && cached.expiresAtMs > now) {
+    return cached.songs.slice(0, limit);
+  }
+
+  try {
+    const url = new URL(ITUNES_SEARCH_URL);
+    url.searchParams.set('term', artistName);
+    url.searchParams.set('entity', 'song');
+    url.searchParams.set('attribute', 'artistTerm');
+    url.searchParams.set('limit', '20');
+
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+
+    if (!res.ok) return [];
+
+    const json: unknown = await res.json();
+    const parsed = itunesSongResponseSchema.safeParse(json);
+    if (!parsed.success || !parsed.data.results?.length) {
+      topSongsCache.set(key, { songs: [], expiresAtMs: now + TOP_SONGS_TTL_MS });
+      return [];
+    }
+
+    const seenTitles = new Set<string>();
+    const songs: ItunesTopSong[] = [];
+
+    for (const item of parsed.data.results) {
+      if (!item.trackName || !item.artistName) continue;
+      // Match artist name closely (exact or contains)
+      const itemArtistKey = normalizeKey(item.artistName);
+      if (itemArtistKey !== key && !itemArtistKey.includes(key) && !key.includes(itemArtistKey)) {
+        continue;
+      }
+      const titleKey = normalizeKey(item.trackName);
+      if (seenTitles.has(titleKey)) continue;
+      seenTitles.add(titleKey);
+
+      songs.push({
+        id: `itunes-${item.trackId ?? songs.length}`,
+        name: item.trackName.trim(),
+        artistName: item.artistName.trim(),
+        albumName: item.collectionName?.trim() || 'Single',
+        durationMs: Math.max(0, Math.trunc(item.trackTimeMillis ?? 0)),
+        explicit: item.trackExplicitness === 'explicit',
+        releaseDate: item.releaseDate ? item.releaseDate.slice(0, 10) : '',
+      });
+
+      if (songs.length >= 10) break;
+    }
+
+    topSongsCache.set(key, { songs, expiresAtMs: now + TOP_SONGS_TTL_MS });
+    return songs.slice(0, limit);
+  } catch {
+    return [];
+  }
 }

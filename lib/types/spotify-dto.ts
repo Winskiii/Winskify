@@ -70,6 +70,14 @@ export interface ArtistDto extends ArtistSummaryDto {
   genres: string[];
   followersTotal?: number;
   popularity?: number;
+  /** Factual count of user's Top 50 tracks by this artist in the active time range */
+  topTracksCount?: number;
+  /** Factual summed durationMs of those top tracks */
+  topTracksDurationMs?: number;
+  /** Factual logged plays for this artist within the active time range */
+  loggedPlayCount?: number;
+  /** Factual summed listening durationMs from logged plays for this artist */
+  loggedDurationMs?: number;
 }
 
 export interface AlbumSummaryDto {

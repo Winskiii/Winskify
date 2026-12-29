@@ -6,7 +6,7 @@ import {
   usePlayerRuntime,
   usePlayerState,
 } from '@/lib/query/usePlayerState';
-import { getArtistNames, getBestImageUrl } from '@/lib/query/format';
+import { getBestImageUrl } from '@/lib/query/format';
 import { HeroBand } from '@/components/catalog/HeroBand';
 import { CatalogGrid } from '@/components/catalog/CatalogGrid';
 import { GridCard } from '@/components/catalog/GridCard';
@@ -115,9 +115,29 @@ export function DashboardClient({
             <GridCard
               key={`${entry.track.id}-${entry.playedAt}-${idx}`}
               title={entry.track.name}
-              subtitle={getArtistNames(entry.track.artists)}
+              subtitleNode={
+                entry.track.artists.length > 0 ? (
+                  <>
+                    {entry.track.artists.map((artist, aIdx) => (
+                      <span key={`${artist.id || artist.name}-${aIdx}`}>
+                        {artist.id ? (
+                          <Link
+                            href={`/artist/${artist.id}`}
+                            className="hover:text-ink-black hover:underline underline-offset-4"
+                          >
+                            {artist.name}
+                          </Link>
+                        ) : (
+                          <span>{artist.name}</span>
+                        )}
+                        {aIdx < entry.track.artists.length - 1 ? ', ' : ''}
+                      </span>
+                    ))}
+                  </>
+                ) : null
+              }
               imageUrl={getBestImageUrl(entry.track.album.images, 300)}
-              href={`/album/${entry.track.album.id}`}
+              href={entry.track.album.id ? `/album/${entry.track.album.id}` : undefined}
               spotifyUrl={entry.track.spotifyUrl}
               compact
               onPlay={
@@ -152,9 +172,29 @@ export function DashboardClient({
               rank={idx + 1}
               delta={topTrackDeltas?.[track.id] ?? null}
               title={track.name}
-              subtitle={getArtistNames(track.artists)}
+              subtitleNode={
+                track.artists.length > 0 ? (
+                  <>
+                    {track.artists.map((artist, aIdx) => (
+                      <span key={`${artist.id || artist.name}-${aIdx}`}>
+                        {artist.id ? (
+                          <Link
+                            href={`/artist/${artist.id}`}
+                            className="hover:text-ink-black hover:underline underline-offset-4"
+                          >
+                            {artist.name}
+                          </Link>
+                        ) : (
+                          <span>{artist.name}</span>
+                        )}
+                        {aIdx < track.artists.length - 1 ? ', ' : ''}
+                      </span>
+                    ))}
+                  </>
+                ) : null
+              }
               imageUrl={getBestImageUrl(track.album.images, 400)}
-              href={`/album/${track.album.id}`}
+              href={track.album.id ? `/album/${track.album.id}` : undefined}
               spotifyUrl={track.spotifyUrl}
               onPlay={
                 isPremium

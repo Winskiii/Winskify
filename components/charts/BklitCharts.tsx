@@ -38,7 +38,7 @@ function formatDateSpan(earliestIso: string | null, latestIso: string | null): s
 }
 
 // ============================================================================
-// 1. Bklit-inspired Ring Chart (Mood Distribution Donut with Interactive Legend)
+// 1. Bklit-inspired Ring Chart (Light Surface matching Canvas Mist / White UI)
 // ============================================================================
 
 export interface MoodRingDatum {
@@ -89,20 +89,17 @@ export function MoodRingChart({
     : nonZero[0] ?? null;
 
   return (
-    <div
-      data-surface="carbon"
-      className="rounded-[10px] bg-carbon border border-canvas-mist/12 p-[22px] text-canvas-mist flex flex-col gap-[18px]"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-canvas-mist/12 pb-3">
+    <div className="rounded-[10px] bg-surface-white border border-steel-gray p-[22px] text-ink-black flex flex-col gap-[18px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-steel-gray pb-3">
         <div>
-          <p className="mono-label text-[11px] text-graphite">
+          <p className="mono-label text-[11px] text-graphite-ink">
             MOOD DISTRIBUTION{rangeLabel ? ` · ${rangeLabel.toUpperCase()}` : ''}
           </p>
-          <h3 className="text-[16px] font-medium text-canvas-mist mt-0.5">
+          <h3 className="text-[16px] font-medium text-ink-black mt-0.5">
             emotional spectrum
           </h3>
         </div>
-        <span className="mono-label text-[11px] text-amber">
+        <span className="mono-label text-[11px] px-2 py-0.5 rounded-[4px] bg-canvas-mist border border-steel-gray text-ink-black">
           {total} {totalLabel}
           {totalDurationMs && totalDurationMs > 0
             ? ` · ${formatMinutesCompact(totalDurationMs)}`
@@ -111,7 +108,9 @@ export function MoodRingChart({
       </div>
 
       {nonZero.length === 0 ? (
-        <p className="text-[13px] text-graphite py-6">not enough genre data yet for this range.</p>
+        <p className="text-[13px] text-graphite-ink py-6">
+          not enough genre data yet for this range.
+        </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-[22px] items-center">
           {/* Animated Ring SVG */}
@@ -122,7 +121,7 @@ export function MoodRingChart({
                 cy="92"
                 r={radius}
                 fill="none"
-                stroke="rgba(246,248,247,0.08)"
+                stroke="#e4e7e5"
                 strokeWidth={strokeWidth}
               />
               {segments.map((seg) => {
@@ -140,7 +139,7 @@ export function MoodRingChart({
                     strokeDasharray={seg.dashArray}
                     strokeDashoffset={seg.dashOffset}
                     strokeLinecap="butt"
-                    opacity={isDimmed ? 0.28 : 1}
+                    opacity={isDimmed ? 0.25 : 1}
                     className="transition-all duration-200 cursor-pointer"
                     onMouseEnter={() => setActiveMood(seg.mood)}
                     onMouseLeave={() => setActiveMood(null)}
@@ -159,10 +158,10 @@ export function MoodRingChart({
                   >
                     {focused.percent}%
                   </span>
-                  <span className="text-[12px] font-medium text-canvas-mist mt-1 truncate max-w-[110px]">
+                  <span className="text-[12px] font-medium text-ink-black mt-1 truncate max-w-[110px]">
                     {MOOD_META[focused.mood].shortLabel}
                   </span>
-                  <span className="mono-label text-[10px] text-graphite mt-0.5">
+                  <span className="mono-label text-[10px] text-graphite-ink mt-0.5">
                     {focused.value}
                     {focused.durationMs && focused.durationMs > 0
                       ? ` · ${formatMinutesCompact(focused.durationMs)}`
@@ -174,7 +173,7 @@ export function MoodRingChart({
           </div>
 
           {/* Interactive Legend */}
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             {nonZero.map((d) => {
               const meta = MOOD_META[d.mood];
               const isSelected = activeMood === d.mood;
@@ -189,8 +188,8 @@ export function MoodRingChart({
                   className={[
                     'w-full text-left px-3 py-2 rounded-[6px] border transition-colors duration-[120ms] flex items-center justify-between gap-3 cursor-pointer',
                     isSelected
-                      ? 'bg-carbon-elevated border-canvas-mist/25'
-                      : 'bg-transparent border-transparent hover:bg-carbon-elevated/70',
+                      ? 'bg-canvas-mist border-ink-black/25'
+                      : 'bg-transparent border-transparent hover:bg-canvas-mist/80',
                   ].join(' ')}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -199,10 +198,10 @@ export function MoodRingChart({
                       style={{ backgroundColor: meta.color }}
                     />
                     <div className="min-w-0">
-                      <p className="text-[13px] font-medium text-canvas-mist truncate">
+                      <p className="text-[13px] font-medium text-ink-black truncate">
                         {meta.label}
                       </p>
-                      <p className="text-[11px] text-graphite truncate">
+                      <p className="text-[11px] text-graphite-ink truncate">
                         {d.topGenre ? `led by ${d.topGenre}` : meta.shortLabel}
                         {d.durationMs && d.durationMs > 0
                           ? ` · ${d.value} songs · ${formatMinutesCompact(d.durationMs)}`
@@ -210,7 +209,7 @@ export function MoodRingChart({
                       </p>
                     </div>
                   </div>
-                  <span className="mono-label text-[12px] text-canvas-mist shrink-0">
+                  <span className="mono-label text-[12px] font-medium text-ink-black shrink-0">
                     {d.percent}%
                   </span>
                 </button>
@@ -224,7 +223,7 @@ export function MoodRingChart({
 }
 
 // ============================================================================
-// 2. Bklit-inspired 6-Axis Mood DNA Radar Chart
+// 2. Bklit-inspired 6-Axis Mood DNA Radar Chart (Light Surface)
 // ============================================================================
 
 export function MoodRadarChart({
@@ -281,20 +280,17 @@ export function MoodRadarChart({
   const activeInfo = hoveredAxis ? scores.find((s) => s.mood === hoveredAxis) : null;
 
   return (
-    <div
-      data-surface="carbon"
-      className="rounded-[10px] bg-carbon border border-canvas-mist/12 p-[22px] text-canvas-mist flex flex-col gap-[14px]"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-canvas-mist/12 pb-3">
+    <div className="rounded-[10px] bg-surface-white border border-steel-gray p-[22px] text-ink-black flex flex-col gap-[14px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-steel-gray pb-3">
         <div>
-          <p className="mono-label text-[11px] text-graphite">
+          <p className="mono-label text-[11px] text-graphite-ink">
             LISTENING DNA{rangeLabel ? ` · ${rangeLabel.toUpperCase()}` : ''}
           </p>
-          <h3 className="text-[16px] font-medium text-canvas-mist mt-0.5">
+          <h3 className="text-[16px] font-medium text-ink-black mt-0.5">
             mood radar profile
           </h3>
         </div>
-        <span className="mono-label text-[11px] text-amber">
+        <span className="mono-label text-[11px] px-2 py-0.5 rounded-[4px] bg-canvas-mist border border-steel-gray text-ink-black">
           {activeInfo
             ? `${MOOD_META[activeInfo.mood].shortLabel.toUpperCase()} · ${activeInfo.share}%`
             : '6 AXES'}
@@ -313,7 +309,7 @@ export function MoodRadarChart({
                 key={level}
                 points={pts}
                 fill="none"
-                stroke="rgba(246,248,247,0.12)"
+                stroke="#dfe1e2"
                 strokeWidth="1"
               />
             );
@@ -328,7 +324,7 @@ export function MoodRadarChart({
                 y1={cy}
                 x2={end.x}
                 y2={end.y}
-                stroke="rgba(246,248,247,0.12)"
+                stroke="#dfe1e2"
                 strokeWidth="1"
               />
             );
@@ -336,8 +332,8 @@ export function MoodRadarChart({
 
           <polygon
             points={polygonPoints}
-            fill="rgba(240,168,0,0.20)"
-            stroke="#f0a800"
+            fill="rgba(217,119,6,0.16)"
+            stroke="#d97706"
             strokeWidth="2"
             strokeLinejoin="round"
           />
@@ -359,7 +355,7 @@ export function MoodRadarChart({
                   cy={pt.y}
                   r={isHovered ? 6 : 4}
                   fill={meta.color}
-                  stroke="#0f0e12"
+                  stroke="#ffffff"
                   strokeWidth="1.5"
                 />
                 <text
@@ -367,8 +363,9 @@ export function MoodRadarChart({
                   y={labelPt.y}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fill={isHovered ? '#f6f8f7' : '#a8a8b3'}
+                  fill={isHovered ? '#111111' : '#52525b'}
                   fontSize="10"
+                  fontWeight={isHovered ? '600' : '400'}
                   fontFamily="ui-monospace, monospace"
                 >
                   {meta.shortLabel.toUpperCase()}
@@ -379,7 +376,7 @@ export function MoodRadarChart({
         </svg>
       </div>
 
-      <p className="text-[12px] text-graphite text-center">
+      <p className="text-[12px] text-graphite-ink text-center">
         {activeInfo
           ? MOOD_META[activeInfo.mood].description
           : 'Hover any axis to inspect its genre cluster and share.'}
@@ -536,37 +533,35 @@ export function HourlyMoodSwingChart({
   );
 
   return (
-    <div
-      data-surface="carbon"
-      className="rounded-[10px] bg-carbon border border-canvas-mist/12 p-[22px] text-canvas-mist flex flex-col gap-[18px]"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-canvas-mist/12 pb-3">
+    <div className="rounded-[10px] bg-surface-white border border-steel-gray p-[22px] text-ink-black flex flex-col gap-[18px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-steel-gray pb-3">
         <div>
-          <p className="mono-label text-[11px] text-graphite">
+          <p className="mono-label text-[11px] text-graphite-ink">
             MOOD SWING TIMELINE · 24H LOCAL CLOCK
             {rangeLabel ? ` · ${rangeLabel.toUpperCase()}` : ''}
           </p>
-          <h3 className="text-[18px] font-medium text-canvas-mist mt-0.5">
+          <h3 className="text-[18px] font-medium text-ink-black mt-0.5">
             dominant genre &amp; mood by hour of day
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mono-label text-[11px] px-2.5 py-1 rounded-[5px] bg-carbon-elevated border border-canvas-mist/12 text-amber">
+          <span className="mono-label text-[11px] px-2.5 py-1 rounded-[5px] bg-canvas-mist border border-steel-gray text-ink-black font-medium">
             {plays.length} PLAYS · {formatMinutesCompact(totalDurationMs)}
           </span>
           {dateSpan ? (
-            <span className="mono-label text-[10px] text-graphite">{dateSpan}</span>
+            <span className="mono-label text-[10px] text-graphite-ink">{dateSpan}</span>
           ) : null}
         </div>
       </div>
 
       {/* Transparent factual coverage notice when only Spotify's 50-play API window is present */}
       {coverage?.source === 'spotify_recent_50' ? (
-        <div className="rounded-[6px] bg-carbon-elevated/80 border border-canvas-mist/10 px-3 py-2 text-[12px] text-graphite flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-[6px] bg-canvas-mist border border-steel-gray px-3 py-2 text-[12px] text-graphite-ink flex flex-wrap items-center justify-between gap-2">
           <span>
             Spotify API only exposes timestamps for your last 50 plays — hourly &amp; calendar
-            totals reflect these {plays.length} real logged plays ({formatMinutesCompact(totalDurationMs)})
-            and expand across 4 weeks / 6 months / 1 year as history archives in Supabase.
+            totals reflect these {plays.length} real logged plays (
+            {formatMinutesCompact(totalDurationMs)}) and expand across 4 weeks / 6 months / 1 year
+            as history archives in Supabase.
           </span>
         </div>
       ) : null}
@@ -574,7 +569,7 @@ export function HourlyMoodSwingChart({
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-3">
         {MOOD_ORDER.map((m) => (
-          <span key={m} className="inline-flex items-center gap-1.5 text-[11px] text-graphite">
+          <span key={m} className="inline-flex items-center gap-1.5 text-[11px] text-graphite-ink">
             <span
               className="w-[8px] h-[8px] rounded-[2px]"
               style={{ backgroundColor: MOOD_META[m].color }}
@@ -603,7 +598,7 @@ export function HourlyMoodSwingChart({
                 aria-label={`${String(b.hour).padStart(2, '0')}:00 — ${b.plays.length} plays`}
                 className={[
                   'flex-1 h-full flex flex-col justify-end items-center group cursor-pointer rounded-t-[4px] px-[1px] transition-colors',
-                  isSelected ? 'bg-canvas-mist/10' : 'hover:bg-canvas-mist/5',
+                  isSelected ? 'bg-canvas-mist' : 'hover:bg-canvas-mist/70',
                 ].join(' ')}
               >
                 <div
@@ -611,7 +606,7 @@ export function HourlyMoodSwingChart({
                   style={{ height: `${totalH}%` }}
                 >
                   {b.plays.length === 0 ? (
-                    <span className="w-full h-full bg-canvas-mist/12 block" />
+                    <span className="w-full h-full bg-steel-gray block" />
                   ) : (
                     MOOD_ORDER.map((mood) => {
                       const count = b.moodCounts[mood];
@@ -635,7 +630,7 @@ export function HourlyMoodSwingChart({
           })}
         </div>
 
-        <div className="flex items-center justify-between mono-label text-[10px] text-graphite pt-2 border-t border-canvas-mist/12">
+        <div className="flex items-center justify-between mono-label text-[10px] text-graphite-ink pt-2 border-t border-steel-gray">
           <span>00:00</span>
           <span>04:00</span>
           <span>08:00</span>
@@ -646,9 +641,9 @@ export function HourlyMoodSwingChart({
         </div>
       </div>
 
-      {/* Active Hour Inspector Card (shows ALL plays in this hour so count is 100% verifiable) */}
+      {/* Active Hour Inspector Card */}
       {activeBucket ? (
-        <div className="rounded-[8px] bg-carbon-elevated border border-canvas-mist/12 p-[16px] flex flex-col gap-3">
+        <div className="rounded-[8px] bg-canvas-mist border border-steel-gray p-[16px] flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <span
@@ -656,14 +651,14 @@ export function HourlyMoodSwingChart({
                 style={{
                   backgroundColor: activeBucket.dominantMood
                     ? MOOD_META[activeBucket.dominantMood].color
-                    : '#52525b',
+                    : '#a8a8b3',
                 }}
               />
-              <span className="mono-label text-canvas-mist font-medium">
+              <span className="mono-label text-ink-black font-medium">
                 {String(activeBucket.hour).padStart(2, '0')}:00 –{' '}
                 {String(activeBucket.hour).padStart(2, '0')}:59
               </span>
-              <span className="mono-label text-[11px] text-graphite">
+              <span className="mono-label text-[11px] text-graphite-ink">
                 · {activeBucket.plays.length} {activeBucket.plays.length === 1 ? 'PLAY' : 'PLAYS'}
                 {activeBucket.totalDurationMs > 0
                   ? ` · ${formatMinutesCompact(activeBucket.totalDurationMs)}`
@@ -673,23 +668,23 @@ export function HourlyMoodSwingChart({
 
             {activeBucket.dominantMood && activeBucket.dominantGenre ? (
               <div className="flex items-center gap-2">
-                <span className="mono-label text-[11px] px-2 py-0.5 rounded-[4px] bg-canvas-mist/10 text-canvas-mist">
+                <span className="mono-label text-[11px] px-2 py-0.5 rounded-[4px] bg-surface-white border border-steel-gray text-ink-black">
                   {activeBucket.dominantGenre}
                 </span>
                 <span
-                  className="mono-label text-[11px] px-2 py-0.5 rounded-[4px] text-carbon font-medium"
+                  className="mono-label text-[11px] px-2 py-0.5 rounded-[4px] text-white font-medium"
                   style={{ backgroundColor: MOOD_META[activeBucket.dominantMood].color }}
                 >
                   {MOOD_META[activeBucket.dominantMood].shortLabel}
                 </span>
               </div>
             ) : (
-              <span className="mono-label text-[11px] text-graphite">QUIET HOUR</span>
+              <span className="mono-label text-[11px] text-graphite-ink">QUIET HOUR</span>
             )}
           </div>
 
           {activeBucket.plays.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-canvas-mist/10 max-h-[260px] overflow-y-auto wjs-scroll-dark pr-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-steel-gray max-h-[260px] overflow-y-auto wjs-scroll-light pr-1">
               {activeBucket.plays.map((p, i) => {
                 const timeStr = new Date(p.playedAt).toLocaleTimeString([], {
                   hour: '2-digit',
@@ -699,10 +694,10 @@ export function HourlyMoodSwingChart({
                 return (
                   <div
                     key={`${p.playedAt}-${p.trackId}-${i}`}
-                    className="flex items-center justify-between gap-2 text-[12px] py-1.5 px-2.5 rounded-[5px] bg-carbon/60"
+                    className="flex items-center justify-between gap-2 text-[12px] py-1.5 px-2.5 rounded-[6px] bg-surface-white border border-steel-gray/70"
                   >
                     <div className="min-w-0 flex items-center gap-2">
-                      <span className="mono-label text-[10px] text-graphite shrink-0">
+                      <span className="mono-label text-[10px] text-graphite-ink shrink-0">
                         {timeStr}
                       </span>
                       <div className="min-w-0">
@@ -710,36 +705,36 @@ export function HourlyMoodSwingChart({
                           <button
                             type="button"
                             onClick={() => onPlayTrack(p.trackUri)}
-                            className="block truncate text-left text-canvas-mist hover:text-amber hover:underline cursor-pointer"
+                            className="block truncate text-left text-ink-black font-medium hover:underline underline-offset-4 cursor-pointer"
                           >
                             {p.trackName}
                           </button>
                         ) : (
-                          <p className="truncate text-canvas-mist">{p.trackName}</p>
+                          <p className="truncate text-ink-black font-medium">{p.trackName}</p>
                         )}
                         {p.artistId ? (
                           <Link
                             href={`/artist/${p.artistId}`}
-                            className="block truncate text-[11px] text-graphite hover:text-canvas-mist hover:underline"
+                            className="block truncate text-[11px] text-graphite-ink hover:text-ink-black hover:underline"
                           >
                             {p.artistName}
                           </Link>
                         ) : (
-                          <p className="truncate text-[11px] text-graphite">{p.artistName}</p>
+                          <p className="truncate text-[11px] text-graphite-ink">{p.artistName}</p>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {p.durationMs > 0 ? (
-                        <span className="mono-label text-[10px] text-graphite">
+                        <span className="mono-label text-[10px] text-graphite-ink">
                           {formatDuration(p.durationMs)}
                         </span>
                       ) : null}
                       <span
-                        className="mono-label text-[10px] px-1.5 py-0.5 rounded-[3px]"
+                        className="mono-label text-[10px] px-1.5 py-0.5 rounded-[3px] font-medium"
                         style={{
                           color: MOOD_META[p.mood].color,
-                          backgroundColor: 'rgba(246,248,247,0.06)',
+                          backgroundColor: '#f6f8f7',
                         }}
                       >
                         {p.genre}
@@ -750,7 +745,7 @@ export function HourlyMoodSwingChart({
               })}
             </div>
           ) : (
-            <p className="text-[12px] text-graphite">
+            <p className="text-[12px] text-graphite-ink">
               no plays recorded during this hour in the logged history.
             </p>
           )}
@@ -760,31 +755,31 @@ export function HourlyMoodSwingChart({
       {/* 4 Daypart Mood Swing Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {daypartSummaries.map((dp) => {
-          const moodColor = dp.dominantMood ? MOOD_META[dp.dominantMood].color : '#52525b';
+          const moodColor = dp.dominantMood ? MOOD_META[dp.dominantMood].color : '#a8a8b3';
           return (
             <div
               key={dp.label}
-              className="rounded-[8px] bg-carbon-elevated border border-canvas-mist/10 p-3 flex flex-col gap-1"
+              className="rounded-[8px] bg-canvas-mist border border-steel-gray p-3 flex flex-col gap-1"
             >
               <div className="flex items-center justify-between">
-                <span className="mono-label text-[10px] text-graphite">{dp.rangeLabel}</span>
+                <span className="mono-label text-[10px] text-graphite-ink">{dp.rangeLabel}</span>
                 <span
                   className="w-[7px] h-[7px] rounded-[2px]"
                   style={{ backgroundColor: moodColor }}
                 />
               </div>
-              <p className="text-[13px] font-medium text-canvas-mist">{dp.label}</p>
+              <p className="text-[13px] font-medium text-ink-black">{dp.label}</p>
               {dp.dominantMood && dp.dominantGenre ? (
                 <>
                   <p className="text-[12px] font-medium" style={{ color: moodColor }}>
                     {MOOD_META[dp.dominantMood].shortLabel} · {dp.dominantGenre}
                   </p>
-                  <p className="mono-label text-[10px] text-graphite">
+                  <p className="mono-label text-[10px] text-graphite-ink">
                     {dp.count} plays · {formatMinutesCompact(dp.durationMs)}
                   </p>
                 </>
               ) : (
-                <p className="text-[12px] text-graphite">no activity</p>
+                <p className="text-[12px] text-graphite-ink">no activity</p>
               )}
             </div>
           );
@@ -921,16 +916,13 @@ export function DateMonthMoodAreaChart({
       : '';
 
   return (
-    <div
-      data-surface="carbon"
-      className="rounded-[10px] bg-carbon border border-canvas-mist/12 p-[22px] text-canvas-mist flex flex-col gap-[18px]"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-canvas-mist/12 pb-3">
+    <div className="rounded-[10px] bg-surface-white border border-steel-gray p-[22px] text-ink-black flex flex-col gap-[18px]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-steel-gray pb-3">
         <div>
-          <p className="mono-label text-[11px] text-graphite">
+          <p className="mono-label text-[11px] text-graphite-ink">
             CALENDAR MOOD LOG · DATE &amp; MONTH BREAKDOWN
           </p>
-          <h3 className="text-[18px] font-medium text-canvas-mist mt-0.5">
+          <h3 className="text-[18px] font-medium text-ink-black mt-0.5">
             daily volume, listening time &amp; mood history
           </h3>
         </div>
@@ -944,10 +936,10 @@ export function DateMonthMoodAreaChart({
               setSelectedDateKey(null);
             }}
             className={[
-              'px-2.5 py-1 rounded-[5px] mono-label text-[11px] transition-colors cursor-pointer',
+              'px-2.5 py-1 rounded-[5px] mono-label text-[11px] border transition-colors cursor-pointer',
               selectedMonth === 'all'
-                ? 'bg-amber text-carbon font-medium'
-                : 'bg-carbon-elevated text-graphite hover:text-canvas-mist',
+                ? 'bg-ink-black text-canvas-mist border-ink-black font-medium'
+                : 'bg-canvas-mist text-graphite-ink border-steel-gray hover:text-ink-black',
             ].join(' ')}
           >
             all ({dateGroups.length}d · {plays.length})
@@ -961,10 +953,10 @@ export function DateMonthMoodAreaChart({
                 setSelectedDateKey(null);
               }}
               className={[
-                'px-2.5 py-1 rounded-[5px] mono-label text-[11px] transition-colors cursor-pointer',
+                'px-2.5 py-1 rounded-[5px] mono-label text-[11px] border transition-colors cursor-pointer',
                 selectedMonth === m.key
-                  ? 'bg-amber text-carbon font-medium'
-                  : 'bg-carbon-elevated text-graphite hover:text-canvas-mist',
+                  ? 'bg-ink-black text-canvas-mist border-ink-black font-medium'
+                  : 'bg-canvas-mist text-graphite-ink border-steel-gray hover:text-ink-black',
               ].join(' ')}
             >
               {m.label} ({m.plays})
@@ -974,15 +966,15 @@ export function DateMonthMoodAreaChart({
       </div>
 
       {visibleDates.length === 0 ? (
-        <p className="text-[13px] text-graphite py-4">no logged listening history recorded.</p>
+        <p className="text-[13px] text-graphite-ink py-4">no logged listening history recorded.</p>
       ) : (
         <>
           <div className="w-full overflow-x-auto">
             <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-[150px] min-w-[340px]">
               <defs>
                 <linearGradient id="winskify-area-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#f0a800" stopOpacity="0.34" />
-                  <stop offset="100%" stopColor="#f0a800" stopOpacity="0.02" />
+                  <stop offset="0%" stopColor="#d97706" stopOpacity="0.24" />
+                  <stop offset="100%" stopColor="#d97706" stopOpacity="0.02" />
                 </linearGradient>
               </defs>
 
@@ -995,7 +987,7 @@ export function DateMonthMoodAreaChart({
                     y1={gy}
                     x2={svgW - padX}
                     y2={gy}
-                    stroke="rgba(246,248,247,0.08)"
+                    stroke="#e4e7e5"
                     strokeWidth="1"
                   />
                 );
@@ -1006,7 +998,7 @@ export function DateMonthMoodAreaChart({
                 <path
                   d={linePath}
                   fill="none"
-                  stroke="#f0a800"
+                  stroke="#d97706"
                   strokeWidth="2"
                   strokeLinejoin="round"
                 />
@@ -1016,7 +1008,7 @@ export function DateMonthMoodAreaChart({
                 const isSelected = activeDate?.dateKey === pt.group.dateKey;
                 const dotColor = pt.group.dominantMood
                   ? MOOD_META[pt.group.dominantMood].color
-                  : '#f0a800';
+                  : '#d97706';
                 return (
                   <g
                     key={pt.group.dateKey}
@@ -1030,7 +1022,7 @@ export function DateMonthMoodAreaChart({
                         y1={padY}
                         x2={pt.x}
                         y2={svgH - padY}
-                        stroke="rgba(246,248,247,0.22)"
+                        stroke="#a8a8b3"
                         strokeDasharray="3 3"
                       />
                     ) : null}
@@ -1039,7 +1031,7 @@ export function DateMonthMoodAreaChart({
                       cy={pt.y}
                       r={isSelected ? 6 : 4}
                       fill={dotColor}
-                      stroke="#0f0e12"
+                      stroke="#ffffff"
                       strokeWidth="1.5"
                     />
                   </g>
@@ -1061,8 +1053,8 @@ export function DateMonthMoodAreaChart({
                   className={[
                     'px-3 py-1.5 rounded-[6px] border text-left transition-colors flex items-center gap-2 cursor-pointer',
                     isSelected
-                      ? 'bg-carbon-elevated border-amber text-canvas-mist'
-                      : 'bg-carbon-elevated/40 border-canvas-mist/10 text-graphite hover:border-canvas-mist/25 hover:text-canvas-mist',
+                      ? 'bg-canvas-mist border-ink-black text-ink-black font-medium'
+                      : 'bg-surface-white border-steel-gray text-graphite-ink hover:border-ink-black/40 hover:text-ink-black',
                   ].join(' ')}
                 >
                   <span
@@ -1080,21 +1072,24 @@ export function DateMonthMoodAreaChart({
 
           {/* Selected Date Detailed Chronological Log */}
           {activeDate ? (
-            <div className="rounded-[8px] bg-carbon-elevated border border-canvas-mist/12 p-[16px] flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-canvas-mist/10">
+            <div className="rounded-[8px] bg-canvas-mist border border-steel-gray p-[16px] flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-steel-gray">
                 <div>
-                  <p className="mono-label text-canvas-mist font-medium">{activeDate.fullDate}</p>
-                  <p className="text-[12px] text-graphite mt-0.5">
+                  <p className="mono-label text-ink-black font-medium">{activeDate.fullDate}</p>
+                  <p className="text-[12px] text-graphite-ink mt-0.5">
                     {activeDate.plays.length} plays ·{' '}
                     {formatMinutesCompact(activeDate.totalDurationMs)} listened · dominated by{' '}
-                    <span className="text-canvas-mist">
+                    <span className="text-ink-black font-medium">
                       {activeDate.dominantGenre ?? 'Mixed'}
                     </span>
                     {activeDate.dominantMood ? (
                       <>
                         {' '}
                         (
-                        <span style={{ color: MOOD_META[activeDate.dominantMood].color }}>
+                        <span
+                          className="font-medium"
+                          style={{ color: MOOD_META[activeDate.dominantMood].color }}
+                        >
                           {MOOD_META[activeDate.dominantMood].label}
                         </span>
                         )
@@ -1104,7 +1099,7 @@ export function DateMonthMoodAreaChart({
                 </div>
               </div>
 
-              <div className="max-h-[260px] overflow-y-auto wjs-scroll-dark divide-y divide-canvas-mist/8 pr-1">
+              <div className="max-h-[260px] overflow-y-auto wjs-scroll-light divide-y divide-steel-gray/70 pr-1">
                 {activeDate.plays.map((p, idx) => {
                   const timeStr = new Date(p.playedAt).toLocaleTimeString([], {
                     hour: '2-digit',
@@ -1118,7 +1113,7 @@ export function DateMonthMoodAreaChart({
                       className="py-2 flex items-center justify-between gap-3 text-[12px]"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="mono-label text-[11px] text-graphite w-[42px] shrink-0">
+                        <span className="mono-label text-[11px] text-graphite-ink w-[42px] shrink-0">
                           {timeStr}
                         </span>
                         <div className="min-w-0">
@@ -1126,39 +1121,39 @@ export function DateMonthMoodAreaChart({
                             <button
                               type="button"
                               onClick={() => onPlayTrack(p.trackUri)}
-                              className="block truncate text-left text-[13px] font-medium text-canvas-mist hover:text-amber hover:underline cursor-pointer"
+                              className="block truncate text-left text-[13px] font-medium text-ink-black hover:underline underline-offset-4 cursor-pointer"
                             >
                               {p.trackName}
                             </button>
                           ) : (
-                            <p className="truncate text-[13px] font-medium text-canvas-mist">
+                            <p className="truncate text-[13px] font-medium text-ink-black">
                               {p.trackName}
                             </p>
                           )}
                           {p.artistId ? (
                             <Link
                               href={`/artist/${p.artistId}`}
-                              className="block truncate text-[12px] text-graphite hover:text-canvas-mist hover:underline"
+                              className="block truncate text-[12px] text-graphite-ink hover:text-ink-black hover:underline"
                             >
                               {p.artistName}
                             </Link>
                           ) : (
-                            <p className="truncate text-[12px] text-graphite">{p.artistName}</p>
+                            <p className="truncate text-[12px] text-graphite-ink">{p.artistName}</p>
                           )}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
                         {p.durationMs > 0 ? (
-                          <span className="mono-label text-[10px] text-graphite hidden sm:inline">
+                          <span className="mono-label text-[10px] text-graphite-ink hidden sm:inline">
                             {formatDuration(p.durationMs)}
                           </span>
                         ) : null}
-                        <span className="mono-label text-[10px] px-2 py-0.5 rounded-[4px] bg-canvas-mist/8 text-canvas-mist">
+                        <span className="mono-label text-[10px] px-2 py-0.5 rounded-[4px] bg-surface-white border border-steel-gray text-ink-black">
                           {formatGenreLabel(p.genre)}
                         </span>
                         <span
-                          className="mono-label text-[10px] px-2 py-0.5 rounded-[4px] text-carbon font-medium hidden sm:inline-block"
+                          className="mono-label text-[10px] px-2 py-0.5 rounded-[4px] text-white font-medium hidden sm:inline-block"
                           style={{ backgroundColor: moodMeta.color }}
                         >
                           {moodMeta.shortLabel}

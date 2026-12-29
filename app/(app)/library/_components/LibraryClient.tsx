@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ApiClientError, apiFetch, humanizeApiError } from '@/lib/query/api';
 import {
@@ -57,7 +56,6 @@ export interface LibraryClientProps {
 const PAGE_LIMIT = 24;
 
 export function LibraryClient({ initialTab, capabilities }: LibraryClientProps) {
-  const router = useRouter();
   const { isPremium } = usePlayerRuntime();
   const { data: playerState } = usePlayerState();
   const { mutatePlayerAction } = usePlayerAction();
@@ -148,7 +146,9 @@ export function LibraryClient({ initialTab, capabilities }: LibraryClientProps) 
 
   const handleTabChange = (nextTab: LibraryTab) => {
     setTab(nextTab);
-    router.replace(`/library?tab=${nextTab}`, { scroll: false });
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', `/library?tab=${nextTab}`);
+    }
   };
 
   const handleRemoveSavedTrack = useCallback(

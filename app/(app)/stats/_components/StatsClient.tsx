@@ -485,9 +485,29 @@ export function StatsClient({
               rank={idx + 1}
               delta={deltas?.[track.id] ?? null}
               title={track.name}
-              subtitle={getArtistNames(track.artists)}
+              subtitleNode={
+                track.artists.length > 0 ? (
+                  <>
+                    {track.artists.map((artist, aIdx) => (
+                      <span key={`${artist.id || artist.name}-${aIdx}`}>
+                        {artist.id ? (
+                          <Link
+                            href={`/artist/${artist.id}`}
+                            className="hover:text-ink-black hover:underline underline-offset-4"
+                          >
+                            {artist.name}
+                          </Link>
+                        ) : (
+                          <span>{artist.name}</span>
+                        )}
+                        {aIdx < track.artists.length - 1 ? ', ' : ''}
+                      </span>
+                    ))}
+                  </>
+                ) : null
+              }
               imageUrl={getBestImageUrl(track.album.images, 400)}
-              href={`/album/${track.album.id}`}
+              href={track.album.id ? `/album/${track.album.id}` : undefined}
               spotifyUrl={track.spotifyUrl}
               onPlay={
                 isPremium
@@ -513,36 +533,67 @@ export function StatsClient({
           skeletonCount={12}
           emptyMessage="no top artists found for this time range."
         >
-          {artists.map((artist, idx) => (
-            <GridCard
-              key={`${artist.id}-${idx}`}
-              rank={idx + 1}
-              delta={deltas?.[artist.id] ?? null}
-              title={artist.name}
-              subtitle={artist.genres.slice(0, 2).join(', ') || undefined}
-              imageUrl={getBestImageUrl(artist.images, 400)}
-              href={`/artist/${artist.id}`}
-              spotifyUrl={artist.spotifyUrl}
-              onPlay={
-                isPremium
-                  ? () =>
-                      mutatePlayerAction({
-                        action: 'play',
-                        contextUri: artist.uri,
-                      })
-                  : undefined
-              }
-              actionMenu={
-                <ItemActionMenu
-                  itemType="artist"
-                  id={artist.id}
-                  name={artist.name}
-                  uri={artist.uri}
-                  spotifyUrl={artist.spotifyUrl}
-                />
-              }
-            />
-          ))}
+          {artists.map((artist, idx) => {
+            const loggedMs = artist.loggedDurationMs ?? 0;
+            const loggedCount = artist.loggedPlayCount ?? 0;
+            const topTrackCount = artist.topTracksCount ?? 0;
+            const topTrackMs = artist.topTracksDurationMs ?? 0;
+
+            const genreLine =
+              artist.genres.length > 0
+                ? artist.genres
+                    .slice(0, 2)
+                    .map((g) => formatGenreLabel(g))
+                    .join(' · ')
+                : null;
+
+            let metaLine: string | null = null;
+            if (loggedCount > 0 && loggedMs > 0) {
+              const base = `${formatTotalDuration(loggedMs)} LISTENED · ${loggedCount} ${
+                loggedCount === 1 ? 'PLAY' : 'PLAYS'
+              }`;
+              metaLine =
+                topTrackCount > 0
+                  ? `${base} · ${topTrackCount} TOP ${topTrackCount === 1 ? 'SONG' : 'SONGS'}`
+                  : base;
+            } else if (topTrackCount > 0 && topTrackMs > 0) {
+              metaLine = `${topTrackCount} TOP ${
+                topTrackCount === 1 ? 'SONG' : 'SONGS'
+              } · ${formatTotalDuration(topTrackMs)} RUNTIME`;
+            }
+
+            return (
+              <GridCard
+                key={`${artist.id}-${idx}`}
+                rank={idx + 1}
+                delta={deltas?.[artist.id] ?? null}
+                title={artist.name}
+                subtitle={genreLine}
+                meta={metaLine}
+                imageUrl={getBestImageUrl(artist.images, 400)}
+                href={`/artist/${artist.id}`}
+                spotifyUrl={artist.spotifyUrl}
+                onPlay={
+                  isPremium
+                    ? () =>
+                        mutatePlayerAction({
+                          action: 'play',
+                          contextUri: artist.uri,
+                        })
+                    : undefined
+                }
+                actionMenu={
+                  <ItemActionMenu
+                    itemType="artist"
+                    id={artist.id}
+                    name={artist.name}
+                    uri={artist.uri}
+                    spotifyUrl={artist.spotifyUrl}
+                  />
+                }
+              />
+            );
+          })}
         </CatalogGrid>
       ) : type === 'genres' ? (
         loading ? (

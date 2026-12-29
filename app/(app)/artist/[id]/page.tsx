@@ -50,6 +50,8 @@ export default async function ArtistDetailPage({ params }: ArtistPageProps) {
       albums={result.albums}
       topTracks={result.topTracks}
       topTracksAvailable={result.topTracksAvailable}
+      topTracksSource={result.topTracksSource}
+      listeningStats={result.listeningStats}
       initialFollowing={initialFollowing}
     />
   );

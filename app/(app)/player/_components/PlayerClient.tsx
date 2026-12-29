@@ -170,7 +170,7 @@ export function PlayerClient({ initialState }: PlayerClientProps) {
                 type="button"
                 disabled={webStatus === 'loading'}
                 onClick={activateWebPlayer}
-                className="w-full flex items-center justify-between gap-[15px] py-2.5 px-3 border border-ink-black text-left hover:bg-surface-white cursor-pointer disabled:opacity-50"
+                className="w-full flex items-center justify-between gap-[15px] py-2.5 px-3 rounded-[8px] border border-ink-black text-left hover:bg-surface-white cursor-pointer disabled:opacity-50 transition-colors"
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <Icon name="device-computer" size={18} />
@@ -180,13 +180,15 @@ export function PlayerClient({ initialState }: PlayerClientProps) {
                     </span>
                     <span className="text-[13px] leading-[1.5] font-thin text-graphite-ink">
                       {webStatus === 'loading'
-                        ? 'connecting web playback sdk…'
-                        : 'spotify web playback sdk'}
+                        ? 'auto-connecting web playback sdk…'
+                        : webStatus === 'ready'
+                          ? 'auto-connected — click to switch here'
+                          : 'spotify web playback sdk'}
                     </span>
                   </span>
                 </span>
                 <span className="mono-label text-ink-black shrink-0">
-                  {webStatus === 'ready' ? 'ACTIVE' : 'CONNECT'}
+                  {webStatus === 'ready' ? 'READY' : webStatus === 'loading' ? 'CONNECTING' : 'CONNECT'}
                 </span>
               </button>
             </div>

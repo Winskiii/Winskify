@@ -69,6 +69,7 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
         limit: 24,
         offset: 0,
         includeDeltas: true,
+        includeStats: true,
       });
       initialArtists = res.items;
       initialDeltas = res.deltas;

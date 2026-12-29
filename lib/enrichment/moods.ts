@@ -23,42 +23,42 @@ export const MOOD_META: Record<MoodCategory, MoodMeta> = {
     id: 'energetic',
     label: 'Energetic & Upbeat',
     shortLabel: 'Energetic',
-    color: '#f0a800', // Signature Amber
+    color: '#d97706', // Rich Amber (AA contrast on light & with white text)
     description: 'Pop, K-Pop, Dance, Electronic, Funk & upbeat rhythms',
   },
   introspective: {
     id: 'introspective',
     label: 'Introspective & Chill',
     shortLabel: 'Chill',
-    color: '#60a5fa', // Crisp Steel Azure
+    color: '#2563eb', // Crisp Cobalt Blue
     description: 'Indie, Alternative, Singer-Songwriter, Folk, Acoustic & Pop Ballads',
   },
   soulful: {
     id: 'soulful',
     label: 'Soulful & Smooth',
     shortLabel: 'Soulful',
-    color: '#a78bfa', // Soft Violet
+    color: '#7c3aed', // Deep Violet
     description: 'R&B/Soul, Jazz, Blues, Neo-Soul & warm grooves',
   },
   driven: {
     id: 'driven',
     label: 'Driven & Bold',
     shortLabel: 'Driven',
-    color: '#fb923c', // Signal Orange
+    color: '#ea580c', // Signal Burnt Orange
     description: 'Hip-Hop/Rap, Trap, Afrobeats & high-confidence beats',
   },
   raw: {
     id: 'raw',
     label: 'Raw & Intense',
     shortLabel: 'Raw',
-    color: '#f87171', // Muted Crimson
+    color: '#dc2626', // Crisp Crimson
     description: 'Rock, Punk, Metal, Grunge & guitar-driven energy',
   },
   cinematic: {
     id: 'cinematic',
     label: 'Cinematic & Focus',
     shortLabel: 'Focus',
-    color: '#2dd4bf', // Precision Teal
+    color: '#0d9488', // Precision Teal
     description: 'Soundtrack, Classical, Instrumental, Ambient & World',
   },
 };
