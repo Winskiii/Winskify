@@ -33,10 +33,14 @@ const envSchema = z.object({
 
 export type AppEnv = z.infer<typeof envSchema> & {
   allowedSpotifyUserIds: ReadonlySet<string>;
+  /** True only when ALLOWED_SPOTIFY_USER_IDS is explicitly set to "*" (or "all"). */
+  allowAllSpotifyUsers: boolean;
   isProduction: boolean;
   isMockSpotify: boolean;
   extraSpotifyScopes: boolean;
 };
+
+const VALID_SPOTIFY_USER_ID_REGEX = /^[A-Za-z0-9._-]{1,64}$/;
 
 // Deterministic non-secret defaults strictly for NODE_ENV === 'test' or MOCK_SPOTIFY=1 in dev.
 // NEVER used in production.
@@ -149,8 +153,17 @@ export function getEnv(): AppEnv {
     .filter((id) => id.length > 0);
 
   if (allowedIds.length === 0) {
-    throw new Error('ALLOWED_SPOTIFY_USER_IDS must include at least one Spotify user ID');
+    throw new Error(
+      'ALLOWED_SPOTIFY_USER_IDS must include at least one Spotify user ID or "*" for open multi-user mode'
+    );
   }
+
+  const allowAllSpotifyUsers = allowedIds.some(
+    (entry) => entry === '*' || entry.toLowerCase() === 'all'
+  );
+  const explicitAllowedIds = allowAllSpotifyUsers
+    ? []
+    : allowedIds.filter((entry) => entry !== '*' && entry.toLowerCase() !== 'all');
 
   const isMockSpotify = !isProduction && parsed.data.MOCK_SPOTIFY === '1';
   const extraSpotifyScopes =
@@ -158,7 +171,8 @@ export function getEnv(): AppEnv {
 
   cachedEnv = {
     ...parsed.data,
-    allowedSpotifyUserIds: new Set(allowedIds),
+    allowedSpotifyUserIds: new Set(explicitAllowedIds),
+    allowAllSpotifyUsers,
     isProduction,
     isMockSpotify,
     extraSpotifyScopes,
@@ -168,8 +182,14 @@ export function getEnv(): AppEnv {
 }
 
 export function isSpotifyUserAllowed(spotifyUserId: string): boolean {
-  if (!spotifyUserId) return false;
-  return getEnv().allowedSpotifyUserIds.has(spotifyUserId);
+  if (!spotifyUserId || !VALID_SPOTIFY_USER_ID_REGEX.test(spotifyUserId)) {
+    return false;
+  }
+  const env = getEnv();
+  if (env.allowAllSpotifyUsers) {
+    return true;
+  }
+  return env.allowedSpotifyUserIds.has(spotifyUserId);
 }
 
 export function resetEnvCacheForTest(): void {

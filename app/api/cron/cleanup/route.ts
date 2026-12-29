@@ -61,7 +61,27 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    return jsonNoStore({ ok: true, purged: data ?? {} });
+    // Also purge archived listening_history older than 400 days (silently skipped if table not migrated)
+    let purgedHistory = 0;
+    try {
+      const cutoffIso = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000).toISOString();
+      const { data: deletedRows } = await db
+        .from('listening_history')
+        .delete()
+        .lt('played_at', cutoffIso)
+        .select('played_at');
+      purgedHistory = Array.isArray(deletedRows) ? deletedRows.length : 0;
+    } catch {
+      // Optional table — ignore if not yet created
+    }
+
+    return jsonNoStore({
+      ok: true,
+      purged: {
+        ...(typeof data === 'object' && data !== null ? data : {}),
+        listening_history: purgedHistory,
+      },
+    });
   } catch (err) {
     log.error('cron_purge_expired_exception', {
       error: err instanceof Error ? err.message : 'unknown',

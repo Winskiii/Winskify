@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { resetEnvCacheForTest } from '@/lib/env';
+import { isSpotifyUserAllowed, resetEnvCacheForTest } from '@/lib/env';
 import {
   hashIp,
   isSafeInternalPath,
@@ -159,6 +159,40 @@ describe('lib/security', () => {
       expect(isSafeSpotifyUrl('http://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT')).toBe(false);
       expect(isSafeSpotifyUrl('https://evil.com/track/123')).toBe(false);
       expect(isSafeSpotifyUrl('javascript:alert(1)')).toBe(false);
+    });
+  });
+
+  describe('isSpotifyUserAllowed (allowlist & open multi-user mode)', () => {
+    const prevAllowed = process.env.ALLOWED_SPOTIFY_USER_IDS;
+
+    afterEach(() => {
+      if (prevAllowed === undefined) {
+        delete process.env.ALLOWED_SPOTIFY_USER_IDS;
+      } else {
+        process.env.ALLOWED_SPOTIFY_USER_IDS = prevAllowed;
+      }
+      resetEnvCacheForTest();
+    });
+
+    it('enforces explicit comma-separated allowlist when specific IDs are set', () => {
+      process.env.ALLOWED_SPOTIFY_USER_IDS = 'winston_01, friend.02';
+      resetEnvCacheForTest();
+
+      expect(isSpotifyUserAllowed('winston_01')).toBe(true);
+      expect(isSpotifyUserAllowed('friend.02')).toBe(true);
+      expect(isSpotifyUserAllowed('stranger_99')).toBe(false);
+      expect(isSpotifyUserAllowed('')).toBe(false);
+    });
+
+    it('allows any valid Spotify user ID when ALLOWED_SPOTIFY_USER_IDS is "*" while rejecting malformed IDs', () => {
+      process.env.ALLOWED_SPOTIFY_USER_IDS = '*';
+      resetEnvCacheForTest();
+
+      expect(isSpotifyUserAllowed('any-valid_user.123')).toBe(true);
+      expect(isSpotifyUserAllowed('31abcde1234567890')).toBe(true);
+      expect(isSpotifyUserAllowed('')).toBe(false);
+      expect(isSpotifyUserAllowed('bad user with spaces')).toBe(false);
+      expect(isSpotifyUserAllowed('../injection')).toBe(false);
     });
   });
 });
