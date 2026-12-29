@@ -173,6 +173,7 @@ export function VolumeSlider({
         disabled={isDisabled}
         onClick={handleToggleMute}
         aria-label={currentVol === 0 ? 'unmute volume' : 'mute volume'}
+        title={currentVol === 0 ? 'Unmute Volume' : 'Mute Volume'}
         className={`inline-flex items-center justify-center min-w-[24px] min-h-[24px] ${iconColor} disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer`}
       >
         <Icon name={iconName} size={18} />

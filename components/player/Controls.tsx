@@ -88,6 +88,7 @@ export function Controls({
         disabled={shuffleDisabled}
         aria-label={shuffleOn ? 'disable shuffle' : 'enable shuffle'}
         aria-pressed={shuffleOn}
+        title={shuffleOn ? 'Disable Shuffle' : 'Enable Shuffle'}
         onClick={onToggleShuffle}
         className={`relative inline-flex items-center justify-center min-w-[34px] min-h-[34px] rounded-[5px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
       >
@@ -104,8 +105,9 @@ export function Controls({
         type="button"
         disabled={prevDisabled}
         aria-label="previous track"
+        title="Previous Track"
         onClick={onPrevious}
-        className={`inline-flex items-center justify-center min-w-[36px] min-h-[36px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
+        className={`inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-[5px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
       >
         <Icon name="previous" size={22} />
       </button>
@@ -114,8 +116,9 @@ export function Controls({
         type="button"
         disabled={playPauseDisabled}
         aria-label={isPlaying ? 'pause' : 'play'}
+        title={isPlaying ? 'Pause' : 'Play'}
         onClick={onPlayPause}
-        className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] border cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${
+        className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[6px] border cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${
           isDark
             ? 'border-canvas-mist/60 bg-canvas-mist text-carbon hover:bg-amber hover:border-amber hover:text-ink-black disabled:opacity-40'
             : 'border-ink-black bg-ink-black text-canvas-mist hover:bg-carbon disabled:opacity-40'
@@ -128,8 +131,9 @@ export function Controls({
         type="button"
         disabled={nextDisabled}
         aria-label="next track"
+        title="Next Track"
         onClick={onNext}
-        className={`inline-flex items-center justify-center min-w-[36px] min-h-[36px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
+        className={`inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-[5px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
       >
         <Icon name="next" size={22} />
       </button>
@@ -139,8 +143,15 @@ export function Controls({
         disabled={repeatDisabled}
         aria-label={repeatLabel}
         aria-pressed={repeatState !== 'off'}
+        title={
+          repeatState === 'off'
+            ? 'Repeat Playlist / Album'
+            : repeatState === 'context'
+              ? 'Repeat Single Track'
+              : 'Disable Repeat'
+        }
         onClick={onCycleRepeat}
-        className={`relative inline-flex items-center justify-center min-w-[34px] min-h-[34px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
+        className={`relative inline-flex items-center justify-center min-w-[34px] min-h-[34px] rounded-[5px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
       >
         <Icon name={repeatState === 'track' ? 'repeat-one' : 'repeat'} size={20} />
         {repeatState !== 'off' ? (

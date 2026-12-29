@@ -240,7 +240,12 @@ export function TransportBar({
                 ? `playback device: ${state.device.name}`
                 : 'choose playback device'
             }
-            className="inline-flex items-center gap-2 px-2 min-w-[34px] min-h-[34px] text-[13px] leading-[1.5] font-normal text-canvas-mist hover:bg-canvas-mist/10 hover:text-amber transition-colors duration-[120ms] ease-linear cursor-pointer"
+            title={
+              state?.device?.name
+                ? `Playback Device: ${state.device.name} (click to switch)`
+                : 'Choose Playback Device'
+            }
+            className="inline-flex items-center gap-2 px-2 min-w-[34px] min-h-[34px] rounded-[5px] text-[13px] leading-[1.5] font-normal text-canvas-mist hover:bg-canvas-mist/10 hover:text-amber transition-colors duration-[120ms] ease-linear cursor-pointer"
           >
             <Icon name="device-speaker" size={20} />
             <span className="hidden lg:inline max-w-[140px] truncate">
@@ -255,9 +260,9 @@ export function TransportBar({
             }}
             aria-label="open synced lyrics"
             aria-pressed={isLyricsOpen}
-            title="synced lyrics"
+            title="Synced Lyrics"
             className={[
-              'inline-flex items-center justify-center min-w-[34px] min-h-[34px] transition-colors duration-[120ms] ease-linear cursor-pointer',
+              'inline-flex items-center justify-center min-w-[34px] min-h-[34px] rounded-[5px] transition-colors duration-[120ms] ease-linear cursor-pointer',
               isLyricsOpen
                 ? 'bg-canvas-mist text-carbon'
                 : 'text-canvas-mist hover:bg-canvas-mist/10 hover:text-amber',
@@ -273,8 +278,9 @@ export function TransportBar({
             }}
             aria-label="open queue"
             aria-pressed={isQueueOpen}
+            title="Playback Queue"
             className={[
-              'inline-flex items-center justify-center min-w-[34px] min-h-[34px] transition-colors duration-[120ms] ease-linear cursor-pointer',
+              'inline-flex items-center justify-center min-w-[34px] min-h-[34px] rounded-[5px] transition-colors duration-[120ms] ease-linear cursor-pointer',
               isQueueOpen
                 ? 'bg-canvas-mist text-carbon'
                 : 'text-canvas-mist hover:bg-canvas-mist/10 hover:text-amber',

@@ -1,6 +1,12 @@
-# Winskify
+<p align="center">
+  <img src="public/brand/winskify-logo.png" alt="Winskify Logo" width="96" height="96" />
+</p>
 
-A fast, security-hardened Spotify listening console, deep analytics dashboard, custom **Smart Shuffle** engine, and opt-in public showcase built with **Next.js 15**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Supabase Postgres**, and **Upstash Redis**.
+<h1 align="center">Winskify</h1>
+
+<p align="center">
+  A fast, security-hardened Spotify listening console, deep analytics dashboard, custom <strong>Smart Shuffle</strong> engine, and opt-in public showcase built with <strong>Next.js 15</strong>, <strong>React 19</strong>, <strong>TypeScript</strong>, <strong>Tailwind CSS v4</strong>, <strong>Supabase Postgres</strong>, and <strong>Upstash Redis</strong>.
+</p>
 
 ---
 
