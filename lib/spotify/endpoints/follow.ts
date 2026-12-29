@@ -32,15 +32,32 @@ export async function getFollowedArtists(
     spotifyIdSchema.parse(options.after);
   }
 
-  const raw = await spotifyFetch(userId, '/me/following', {
-    query: {
-      type: 'artist',
-      limit,
-      after: options.after,
-    },
-    schema: rawFollowedArtistsResponseSchema,
-    capability: 'followArtists',
-  });
+  let raw;
+  try {
+    raw = await spotifyFetch(userId, '/me/following', {
+      query: {
+        type: 'artist',
+        limit,
+        after: options.after,
+      },
+      schema: rawFollowedArtistsResponseSchema,
+      capability: 'followArtists',
+    });
+  } catch (err) {
+    if (err instanceof SpotifyApiError && err.code === 'validation' && limit > 10) {
+      raw = await spotifyFetch(userId, '/me/following', {
+        query: {
+          type: 'artist',
+          limit: 10,
+          after: options.after,
+        },
+        schema: rawFollowedArtistsResponseSchema,
+        capability: 'followArtists',
+      });
+    } else {
+      throw err;
+    }
+  }
 
   const items = raw.artists.items
     .filter((a): a is NonNullable<typeof a> => a !== null)

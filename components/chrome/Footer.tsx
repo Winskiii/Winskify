@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { SpotifyAttribution } from '@/components/chrome/SpotifyAttribution';
 
 export interface FooterProps {
-  /** Adds bottom clearance for the fixed 66px TransportBar on authenticated routes. */
+  /** Adds bottom margin to clear the fixed 84px TransportBar without inflating footer height. */
   withTransportBar?: boolean;
   githubUrl?: string;
 }
 
 /**
- * Full-bleed Carbon footer block with reversed type and monochrome white Spotify attribution.
+ * Compact full-bleed Carbon footer strip with reversed type and official white Spotify logo.
  */
 export function Footer({
   withTransportBar = false,
@@ -19,14 +19,14 @@ export function Footer({
   return (
     <footer
       data-surface="carbon"
-      className={`w-full bg-carbon text-canvas-mist py-[33px] ${
-        withTransportBar ? 'pb-[117px]' : ''
+      className={`w-full bg-carbon text-canvas-mist py-[14px] border-t border-canvas-mist/15 ${
+        withTransportBar ? 'mb-[84px]' : ''
       }`.trim()}
     >
-      <div className="max-w-[1200px] mx-auto px-[15px] md:px-[33px] lg:px-[66px] flex flex-col sm:flex-row sm:items-center justify-between gap-[15px]">
+      <div className="max-w-[1200px] mx-auto px-[15px] md:px-[33px] lg:px-[66px] flex flex-col sm:flex-row sm:items-center justify-between gap-[10px]">
         <nav
           aria-label="footer"
-          className="flex flex-wrap items-center gap-x-[15px] gap-y-2 text-[13px] leading-[1.5] font-thin text-canvas-mist"
+          className="flex flex-wrap items-center gap-x-[15px] gap-y-1 text-[12px] leading-[1.4] font-normal text-canvas-mist"
         >
           <Link href="/settings" className="hover:underline underline-offset-4">
             privacy

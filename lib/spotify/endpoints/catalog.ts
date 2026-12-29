@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { enrichArtistGenresViaItunes } from '@/lib/enrichment/genres';
 import { isCapabilityAvailable } from '@/lib/spotify/capabilities';
 import { spotifyFetch } from '@/lib/spotify/client';
 import { SpotifyApiError } from '@/lib/spotify/errors';
@@ -58,12 +59,13 @@ export async function getArtist(
   const validId = spotifyIdSchema.parse(artistId);
   const canFetchTopTracks = await isCapabilityAvailable('artistTopTracks');
 
-  const [rawArtist, rawAlbums, topTracksResult] = await Promise.all([
+  const [artistSettled, albumsSettled, topTracksSettled] = await Promise.allSettled([
     spotifyFetch(userId, `/artists/${validId}`, {
       schema: rawArtistSchema,
     }),
     spotifyFetch(userId, `/artists/${validId}/albums`, {
-      query: { include_groups: 'album,single', limit: 20 },
+      // Spotify 2026 Personal-tier caps /artists/{id}/albums limit at 10
+      query: { include_groups: 'album,single', limit: 10 },
       schema: artistAlbumsPageSchema,
     }),
     (async (): Promise<{ tracks: TrackDto[]; available: boolean }> => {
@@ -80,7 +82,10 @@ export async function getArtist(
           available: true,
         };
       } catch (err) {
-        if (err instanceof SpotifyApiError && err.code === 'forbidden_tier') {
+        if (
+          err instanceof SpotifyApiError &&
+          (err.code === 'forbidden_tier' || err.code === 'forbidden' || err.code === 'not_found')
+        ) {
           return { tracks: [], available: false };
         }
         throw err;
@@ -88,12 +93,33 @@ export async function getArtist(
     })(),
   ]);
 
-  const albums = rawAlbums.items
-    .filter((a): a is NonNullable<typeof a> => a !== null)
-    .map(mapAlbumSummary);
+  if (artistSettled.status === 'rejected') {
+    throw artistSettled.reason;
+  }
+
+  let artist = mapArtist(artistSettled.value);
+  if (artist.genres.length === 0 && artist.name) {
+    const enriched = await enrichArtistGenresViaItunes([artist.name]).catch(() => new Map<string, string[]>());
+    const genres = enriched.get(artist.name.trim().toLowerCase()) ?? [];
+    if (genres.length > 0) {
+      artist = { ...artist, genres };
+    }
+  }
+
+  const albums =
+    albumsSettled.status === 'fulfilled'
+      ? albumsSettled.value.items
+          .filter((a): a is NonNullable<typeof a> => a !== null)
+          .map(mapAlbumSummary)
+      : [];
+
+  const topTracksResult =
+    topTracksSettled.status === 'fulfilled'
+      ? topTracksSettled.value
+      : { tracks: [], available: false };
 
   return {
-    artist: mapArtist(rawArtist),
+    artist,
     albums,
     topTracks: topTracksResult.tracks,
     topTracksAvailable: topTracksResult.available,

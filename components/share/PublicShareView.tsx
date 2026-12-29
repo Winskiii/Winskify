@@ -10,6 +10,7 @@ import {
 } from '@/lib/query/format';
 import { TopNav } from '@/components/chrome/TopNav';
 import { Footer } from '@/components/chrome/Footer';
+import { ScrollToTopButton } from '@/components/chrome/ScrollToTopButton';
 import { SpotifyAttribution } from '@/components/chrome/SpotifyAttribution';
 import { HeroBand } from '@/components/catalog/HeroBand';
 import { CatalogGrid } from '@/components/catalog/CatalogGrid';
@@ -319,6 +320,7 @@ export function PublicShareView({ token, initialData }: PublicShareViewProps) {
         </div>
       </main>
 
+      <ScrollToTopButton aboveTransportBar={false} />
       <Footer withTransportBar={false} />
     </div>
   );

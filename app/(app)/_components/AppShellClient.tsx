@@ -5,6 +5,7 @@ import { AppProviders } from '@/components/chrome/AppProviders';
 import { TopNav } from '@/components/chrome/TopNav';
 import { ExpiryBanner } from '@/components/chrome/ExpiryBanner';
 import { Footer } from '@/components/chrome/Footer';
+import { ScrollToTopButton } from '@/components/chrome/ScrollToTopButton';
 import { TransportBar } from '@/components/chrome/TransportBar';
 import type {
   CapabilityMap,
@@ -88,7 +89,8 @@ export function AppShellClient({
           expiresAt={profile.refreshTokenExpiresAt}
           expiringSoon={profile.refreshTokenExpiringSoon}
         />
-        <main className="flex-1 flex flex-col pb-[84px]">{children}</main>
+        <main className="flex-1 flex flex-col">{children}</main>
+        <ScrollToTopButton aboveTransportBar />
         <Footer withTransportBar />
         <TransportBar />
       </div>
