@@ -14,6 +14,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiClientError, apiFetch, humanizeApiError } from '@/lib/query/api';
 import { queryKeys } from '@/lib/query/keys';
+import type { PlaybackHealth } from '@/lib/query/playback-watchdog';
 import { useToast } from '@/lib/query/useToast';
 import type {
   DeviceDto,
@@ -73,8 +74,16 @@ export interface PlayerRuntimeContextValue {
   setQueueOpen: (open: boolean) => void;
   isLyricsOpen: boolean;
   setLyricsOpen: (open: boolean) => void;
+  playbackHealth: PlaybackHealth;
+  setPlaybackHealth: (health: PlaybackHealth) => void;
   currentUserId: string | null;
 }
+
+const DEFAULT_PLAYBACK_HEALTH: PlaybackHealth = {
+  status: 'ok',
+  message: null,
+  updatedAt: 0,
+};
 
 const PlayerRuntimeContext = createContext<PlayerRuntimeContextValue>({
   isPremium: true,
@@ -95,6 +104,8 @@ const PlayerRuntimeContext = createContext<PlayerRuntimeContextValue>({
   setQueueOpen: () => undefined,
   isLyricsOpen: false,
   setLyricsOpen: () => undefined,
+  playbackHealth: DEFAULT_PLAYBACK_HEALTH,
+  setPlaybackHealth: () => undefined,
   currentUserId: null,
 });
 
@@ -119,6 +130,7 @@ export function PlayerRuntimeProvider({
   const [isDevicePickerOpen, setDevicePickerOpen] = useState(false);
   const [isQueueOpen, setQueueOpen] = useState(false);
   const [isLyricsOpen, setLyricsOpen] = useState(false);
+  const [playbackHealth, setPlaybackHealth] = useState<PlaybackHealth>(DEFAULT_PLAYBACK_HEALTH);
   const sdkControllerRef = useRef<SdkLocalController | null>(null);
   const sdkLifecycleRef = useRef<SdkLifecycleActions | null>(null);
 
@@ -172,6 +184,8 @@ export function PlayerRuntimeProvider({
       setQueueOpen,
       isLyricsOpen,
       setLyricsOpen,
+      playbackHealth,
+      setPlaybackHealth,
       currentUserId,
     }),
     [
@@ -190,6 +204,7 @@ export function PlayerRuntimeProvider({
       isDevicePickerOpen,
       isQueueOpen,
       isLyricsOpen,
+      playbackHealth,
       currentUserId,
     ]
   );
@@ -354,6 +369,7 @@ export function usePlayerAction() {
     getSdkController,
     ensureSdkReady,
     activateSdkElement,
+    setPlaybackHealth,
     markNonPremium,
   } = usePlayerRuntime();
   const timersRef = useRef<number[]>([]);
@@ -389,6 +405,11 @@ export function usePlayerAction() {
     mutationFn: async (payload) => {
       // Unlock browser audio element synchronously inside the click/keydown gesture
       activateSdkElement();
+
+      // Clear prior lag notice when user explicitly resumes or pauses
+      if (payload.action === 'play' || payload.action === 'pause') {
+        setPlaybackHealth({ status: 'ok', message: null, updatedAt: Date.now() });
+      }
 
       // Fast path: when playing locally in the Web Playback SDK, execute transport actions
       // directly on the browser SDK instance (<15ms) instead of round-tripping through /api.
@@ -680,7 +701,7 @@ export function useInterpolatedProgress(
   state: PlaybackStateDto | null | undefined,
   reduceMotionOverride?: boolean
 ): number {
-  const { reduceMotion: prefReduceMotion } = usePlayerRuntime();
+  const { reduceMotion: prefReduceMotion, playbackHealth } = usePlayerRuntime();
   const [osReducedMotion, setOsReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -696,7 +717,8 @@ export function useInterpolatedProgress(
 
   const baseProgress = state?.progressMs ?? 0;
   const durationMs = state?.item?.durationMs ?? 0;
-  const isPlaying = Boolean(state?.isPlaying && state?.item);
+  const isHealthy = playbackHealth.status === 'ok';
+  const isPlaying = Boolean(state?.isPlaying && state?.item && isHealthy);
   const anchorTimeRef = useRef<number>(Date.now());
   const [displayProgress, setDisplayProgress] = useState<number>(baseProgress);
 

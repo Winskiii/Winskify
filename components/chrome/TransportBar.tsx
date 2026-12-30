@@ -45,6 +45,8 @@ export function TransportBar({
     isQueueOpen,
     setLyricsOpen,
     isLyricsOpen,
+    playbackHealth,
+    setPlaybackHealth,
   } = usePlayerRuntime();
   const isPremium = previewPremium ?? runtimePremium;
 
@@ -114,12 +116,66 @@ export function TransportBar({
     ? 'relative w-full'
     : 'fixed bottom-0 left-0 right-0 z-30 w-full';
 
+  const showHealthStrip = !isPreview && playbackHealth.status !== 'ok';
+  const healthBadgeLabel =
+    playbackHealth.status === 'offline'
+      ? 'OFFLINE'
+      : playbackHealth.status === 'lagged'
+        ? 'NETWORK LAG · AUTO-PAUSED'
+        : 'BUFFERING';
+
   return (
     <aside
       aria-label="playback transport"
       data-surface="carbon"
       className={`${containerPosition} h-[84px] bg-carbon text-canvas-mist border-t border-canvas-mist/20`}
     >
+      {/* Live visual feedback strip when lagging, buffering, or offline */}
+      {showHealthStrip ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute bottom-full left-0 right-0 bg-amber text-ink-black border-t border-ink-black/15 px-[15px] md:px-[33px] py-1.5 flex items-center justify-between gap-3 text-[12px]"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              aria-hidden="true"
+              className="inline-block w-[8px] h-[8px] rounded-full bg-ink-black animate-pulse shrink-0"
+            />
+            <span className="mono-label font-medium text-ink-black shrink-0">
+              {healthBadgeLabel}
+            </span>
+            {playbackHealth.message ? (
+              <span className="truncate text-ink-black/90 font-normal">
+                — {playbackHealth.message}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {playbackHealth.status === 'lagged' && isPremium ? (
+              <button
+                type="button"
+                onClick={() => mutatePlayerAction({ action: 'play' })}
+                className="px-2.5 py-0.5 rounded-[4px] bg-ink-black text-canvas-mist mono-label text-[10px] hover:opacity-85 cursor-pointer"
+              >
+                resume
+              </button>
+            ) : null}
+            <button
+              type="button"
+              aria-label="dismiss network notice"
+              onClick={() =>
+                setPlaybackHealth({ status: 'ok', message: null, updatedAt: Date.now() })
+              }
+              className="inline-flex items-center justify-center w-[20px] h-[20px] text-ink-black hover:opacity-70 cursor-pointer"
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {/* Track-change polite announcement for screen readers */}
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement}

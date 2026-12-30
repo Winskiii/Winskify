@@ -13,6 +13,12 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch, humanizeApiError } from '@/lib/query/api';
 import { queryKeys } from '@/lib/query/keys';
+import {
+  createInitialWatchdogSnapshot,
+  evaluatePlaybackStall,
+  type PlaybackHealthStatus,
+  type WatchdogSnapshot,
+} from '@/lib/query/playback-watchdog';
 import { usePlayerRuntime } from '@/lib/query/usePlayerState';
 import { useToast } from '@/lib/query/useToast';
 import type { PlaybackStateDto, TrackDto } from '@/lib/types/spotify-dto';
@@ -56,6 +62,7 @@ interface SpotifySdkPlayer {
   connect: () => Promise<boolean>;
   disconnect: () => void;
   activateElement?: () => Promise<void> | void;
+  getCurrentState?: () => Promise<SpotifySdkPlaybackState | null>;
   getVolume?: () => Promise<number>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
@@ -205,6 +212,7 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
     setSdkState,
     registerSdkController,
     registerSdkLifecycle,
+    setPlaybackHealth,
   } = usePlayerRuntime();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -221,6 +229,36 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
   const authRetriedRef = useRef(false);
   const mountedRef = useRef(true);
   const readyWaitersRef = useRef<Array<(id: string | null) => void>>([]);
+  const watchdogRef = useRef<WatchdogSnapshot>(createInitialWatchdogSnapshot());
+  const autoPausedByLagRef = useRef(false);
+
+  const forceLocalAutoPause = useCallback(
+    (
+      healthStatus: Exclude<PlaybackHealthStatus, 'ok'>,
+      message: string,
+      toastMessage?: string
+    ) => {
+      autoPausedByLagRef.current = true;
+      if (playerRef.current) {
+        void playerRef.current.pause().catch(() => undefined);
+      }
+      queryClient.setQueryData<PlaybackStateDto | null>(queryKeys.player.state(), (prev) =>
+        prev
+          ? {
+              ...prev,
+              isPlaying: false,
+              timestamp: Date.now(),
+              disallows: { ...prev.disallows, pausing: false, resuming: false },
+            }
+          : prev
+      );
+      setPlaybackHealth({ status: healthStatus, message, updatedAt: Date.now() });
+      if (toastMessage) {
+        showToast({ message: toastMessage, variant: 'warning' });
+      }
+    },
+    [queryClient, setPlaybackHealth, showToast]
+  );
 
   const flushReadyWaiters = useCallback((resolvedId: string | null) => {
     const waiters = readyWaitersRef.current.splice(0, readyWaitersRef.current.length);
@@ -387,6 +425,14 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
 
     player.addListener('not_ready', () => {
       if (!mountedRef.current) return;
+      const current = queryClient.getQueryData<PlaybackStateDto | null>(queryKeys.player.state());
+      if (current?.isPlaying) {
+        forceLocalAutoPause(
+          'lagged',
+          'audio connection dropped — auto-paused (click play to reconnect)',
+          'connection interrupted — playback auto-paused'
+        );
+      }
       connectingRef.current = false;
       deviceIdRef.current = null;
       setDeviceId(null);
@@ -461,12 +507,27 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
 
     player.addListener('playback_error', () => {
       if (!mountedRef.current) return;
-      // Silently ignore transient DRM / autoplay warm-up errors; next user click retries cleanly
+      const current = queryClient.getQueryData<PlaybackStateDto | null>(queryKeys.player.state());
+      if (current?.isPlaying) {
+        forceLocalAutoPause(
+          'lagged',
+          'audio stream stalled — auto-paused (click play to resume)',
+          'audio stream stalled — playback paused automatically'
+        );
+      }
     });
 
     playerRef.current = player;
     void player.connect();
-  }, [flushReadyWaiters, markNonPremium, queryClient, registerSdkController, setSdkState, showToast]);
+  }, [
+    flushReadyWaiters,
+    forceLocalAutoPause,
+    markNonPremium,
+    queryClient,
+    registerSdkController,
+    setSdkState,
+    showToast,
+  ]);
 
   const startSdkConnection = useCallback(() => {
     if (!isPremium || typeof window === 'undefined') return;
@@ -598,6 +659,100 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
       window.removeEventListener('keydown', handleUserGesture, { capture: true });
     };
   }, [activateElementSafe, isPremium, startSdkConnection]);
+
+  // Auto-pause immediately when browser goes offline; recover smoothly when back online
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleOffline = () => {
+      const current = queryClient.getQueryData<PlaybackStateDto | null>(queryKeys.player.state());
+      if (current?.isPlaying) {
+        forceLocalAutoPause(
+          'offline',
+          'network connection lost — playback auto-paused',
+          'connection lost — playback paused automatically'
+        );
+      } else {
+        setPlaybackHealth({
+          status: 'offline',
+          message: 'network connection lost — waiting to reconnect',
+          updatedAt: Date.now(),
+        });
+      }
+    };
+
+    const handleOnline = () => {
+      const wasAutoPaused = autoPausedByLagRef.current;
+      autoPausedByLagRef.current = false;
+      watchdogRef.current = createInitialWatchdogSnapshot();
+      setPlaybackHealth({ status: 'ok', message: null, updatedAt: Date.now() });
+      if (isPremium && !deviceIdRef.current && !connectingRef.current) {
+        startSdkConnection();
+      }
+      if (wasAutoPaused) {
+        showToast('back online — click play to resume');
+      }
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [forceLocalAutoPause, isPremium, queryClient, setPlaybackHealth, showToast, startSdkConnection]);
+
+  // Real-time audio stall watchdog: detects silent network lag every 2.5s and auto-pauses
+  useEffect(() => {
+    if (typeof window === 'undefined' || status !== 'ready') return;
+
+    const intervalId = window.setInterval(() => {
+      const player = playerRef.current;
+      if (!player?.getCurrentState) return;
+
+      void player
+        .getCurrentState()
+        .then((sdkState) => {
+          if (!mountedRef.current || !sdkState) return;
+          const trackUri = sdkState.track_window?.current_track?.uri ?? null;
+          const evaluation = evaluatePlaybackStall(watchdogRef.current, {
+            isPlaying: !sdkState.paused,
+            trackUri,
+            positionMs: sdkState.position,
+            nowMs: Date.now(),
+            isOnline: window.navigator.onLine,
+          });
+          watchdogRef.current = evaluation.nextSnapshot;
+
+          if (evaluation.shouldAutoPause) {
+            const isOffline = evaluation.status === 'offline';
+            forceLocalAutoPause(
+              isOffline ? 'offline' : 'lagged',
+              isOffline
+                ? 'network connection lost — playback auto-paused'
+                : 'network lag detected — auto-paused so playback stays in sync',
+              isOffline
+                ? 'connection lost — playback paused automatically'
+                : 'network lag detected — playback auto-paused'
+            );
+          } else if (evaluation.status === 'buffering') {
+            setPlaybackHealth({
+              status: 'buffering',
+              message: 'slow connection detected — buffering audio…',
+              updatedAt: Date.now(),
+            });
+          } else if (evaluation.status === 'ok' && !sdkState.paused) {
+            autoPausedByLagRef.current = false;
+            setPlaybackHealth({ status: 'ok', message: null, updatedAt: Date.now() });
+          }
+        })
+        .catch(() => {
+          // Ignore transient SDK state read errors
+        });
+    }, 2_500);
+
+    return () => window.clearInterval(intervalId);
+  }, [forceLocalAutoPause, setPlaybackHealth, status]);
 
   const value = useMemo<WebPlayerContextValue>(
     () => ({

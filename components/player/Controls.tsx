@@ -40,8 +40,8 @@ export function Controls({
   const disallows = state?.disallows ?? {};
 
   const disabledAll = !isPremium;
-  const playPauseDisabled =
-    disabledAll || (isPlaying ? Boolean(disallows.pausing) : Boolean(disallows.resuming));
+  // Never lock out the Pause button while playing (even if Spotify SDK transiently sets disallows.pausing during lag)
+  const playPauseDisabled = disabledAll || (!isPlaying && Boolean(disallows.resuming));
   const prevDisabled = disabledAll || Boolean(disallows.skippingPrev);
   const nextDisabled = disabledAll || Boolean(disallows.skippingNext);
   const shuffleDisabled = disabledAll || Boolean(disallows.togglingShuffle);
