@@ -6,10 +6,13 @@ import Link from 'next/link';
 import { ApiClientError, apiFetch, humanizeApiError } from '@/lib/query/api';
 import {
   formatTotalDuration,
+  getArtistNames,
   getBestImageUrl,
 } from '@/lib/query/format';
 import {
   DEFAULT_TRACK_SORT,
+  filterTrackItems,
+  findDuplicateIndices,
   sortTrackItems,
   toggleTrackSort,
   type TrackSortField,
@@ -33,6 +36,7 @@ import {
 import { ItemActionMenu } from '@/components/menus/ItemActionMenu';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/Modal';
 import { WarningNotice } from '@/components/ui/WarningTriangle';
 import type {
   PlaylistDetailDto,
@@ -96,18 +100,43 @@ export function PlaylistDetailClient({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [sort, setSort] = useState<TrackSortState>(DEFAULT_TRACK_SORT);
+  const [filterQuery, setFilterQuery] = useState('');
+  const [dupesModalOpen, setDupesModalOpen] = useState(false);
+  const [removingDupes, setRemovingDupes] = useState(false);
 
   const trackEntries = useMemo(() => extractTracks(items), [items]);
+  const duplicateEntries = useMemo(() => {
+    const dupIdxList = findDuplicateIndices(trackEntries, (entry) => ({
+      uri: entry.track.uri,
+      title: entry.track.name,
+      primaryArtist: entry.track.artists[0]?.name ?? '',
+      isLocal: entry.isLocal,
+    }));
+    return dupIdxList
+      .map((i) => trackEntries[i])
+      .filter((e): e is NonNullable<typeof e> => Boolean(e));
+  }, [trackEntries]);
+
   const displayedEntries = useMemo(() => {
-    if (sort.field === 'default') return trackEntries;
-    return sortTrackItems(trackEntries, sort, (entry) => ({
+    const filtered =
+      filterQuery.trim().length > 0
+        ? filterTrackItems(trackEntries, filterQuery, (entry) => ({
+            title: entry.track.name,
+            artists: getArtistNames(entry.track.artists),
+            album: entry.track.album.name,
+          }))
+        : trackEntries;
+
+    if (sort.field === 'default') return filtered;
+    return sortTrackItems(filtered, sort, (entry) => ({
       title: entry.track.name,
       album: entry.track.album.name,
       timestampIso: entry.addedAt,
       durationMs: entry.track.durationMs,
     }));
-  }, [sort, trackEntries]);
+  }, [filterQuery, sort, trackEntries]);
   const isSorted = sort.field !== 'default';
+  const isFiltered = filterQuery.trim().length > 0;
   const sortArrow = (field: TrackSortField) =>
     sort.field === field ? (sort.direction === 'asc' ? ' ↑' : ' ↓') : '';
   const trackUris = useMemo(
@@ -117,7 +146,10 @@ export function PlaylistDetailClient({
   const savedMap = useSavedMap(trackUris);
 
   const handlePlayEntry = useCallback(
-    (entry: { entryIndex: number; isLocal: boolean; track: TrackDto }) => {
+    (
+      entry: { entryIndex: number; isLocal: boolean; track: TrackDto },
+      displayedIndex?: number
+    ) => {
       if (!isPremium) return;
       if (entry.isLocal && isSdkActive) {
         showToast({
@@ -130,13 +162,34 @@ export function PlaylistDetailClient({
         });
         return;
       }
+      // When sorted or filtered, play following the active visible order for non-local tracks
+      if (!entry.isLocal && (isSorted || isFiltered) && displayedIndex !== undefined) {
+        const uris = displayedEntries
+          .slice(displayedIndex, displayedIndex + 100)
+          .filter((e) => !e.isLocal && e.track.uri.startsWith('spotify:track:'))
+          .map((e) => e.track.uri);
+        if (uris.length > 0) {
+          mutatePlayerAction({ action: 'play', uris });
+          return;
+        }
+      }
       mutatePlayerAction({
         action: 'play',
         contextUri: detail.uri,
         offset: { position: entry.entryIndex },
       });
     },
-    [detail.uri, isPremium, isSdkActive, mutatePlayerAction, setDevicePickerOpen, showToast]
+    [
+      detail.uri,
+      displayedEntries,
+      isFiltered,
+      isPremium,
+      isSdkActive,
+      isSorted,
+      mutatePlayerAction,
+      setDevicePickerOpen,
+      showToast,
+    ]
   );
 
   const totalDurationMs = useMemo(
@@ -157,6 +210,55 @@ export function PlaylistDetailClient({
       // ignore secondary refresh error
     }
   }, [detail.id]);
+
+  const handleRemoveDuplicates = useCallback(async () => {
+    if (!detail.canEdit || removingDupes || duplicateEntries.length === 0) return;
+    setRemovingDupes(true);
+    setError(null);
+    try {
+      // Group exact duplicate playlist positions by URI so only duplicate copies are removed
+      const positionsByUri = new Map<string, number[]>();
+      for (const dup of duplicateEntries) {
+        const existing = positionsByUri.get(dup.track.uri);
+        if (existing) existing.push(dup.entryIndex);
+        else positionsByUri.set(dup.track.uri, [dup.entryIndex]);
+      }
+
+      const tracksPayload = Array.from(positionsByUri.entries())
+        .slice(0, 100)
+        .map(([uri, positions]) => ({ uri, positions }));
+
+      await apiFetch<{ snapshotId: string }>(
+        `/api/playlists/${encodeURIComponent(detail.id)}/items`,
+        {
+          method: 'DELETE',
+          body: JSON.stringify({ tracks: tracksPayload, snapshotId }),
+        }
+      );
+
+      setDupesModalOpen(false);
+      showToast(
+        `removed ${duplicateEntries.length} duplicate ${
+          duplicateEntries.length === 1 ? 'track' : 'tracks'
+        }`
+      );
+      await refetchPlaylist();
+    } catch (err) {
+      const msg = humanizeApiError(err);
+      setError(msg);
+      showToast({ message: msg, variant: 'warning' });
+    } finally {
+      setRemovingDupes(false);
+    }
+  }, [
+    detail.canEdit,
+    detail.id,
+    duplicateEntries,
+    refetchPlaylist,
+    removingDupes,
+    showToast,
+    snapshotId,
+  ]);
 
   const handleLoadAll = async () => {
     if (!hasMore || loadingMore) return;
@@ -386,7 +488,13 @@ export function PlaylistDetailClient({
 
             <p className="text-[13px] leading-[1.5] font-thin text-graphite">
               {detail.owner.displayName ?? detail.owner.id} · {detail.totalTracks} tracks
-              {totalDurationMs > 0 ? ` · ${formatTotalDuration(totalDurationMs)}` : ''}
+              {totalDurationMs > 0
+                ? ` · ${formatTotalDuration(totalDurationMs)}${
+                    hasMore && items.length < detail.totalTracks
+                      ? ` (first ${items.length})`
+                      : ''
+                  }`
+                : ''}
             </p>
 
             {/* Actions */}
@@ -450,6 +558,32 @@ export function PlaylistDetailClient({
           <div className="flex flex-wrap items-center gap-2">
             {detail.canEdit ? (
               <div className="flex flex-wrap items-center gap-1.5">
+                <div className="relative flex items-center w-[200px] sm:w-[220px]">
+                  <Icon
+                    name="search"
+                    size={13}
+                    className="absolute left-2.5 text-graphite-ink pointer-events-none"
+                  />
+                  <input
+                    type="search"
+                    value={filterQuery}
+                    onChange={(e) => setFilterQuery(e.target.value)}
+                    placeholder="find in playlist…"
+                    aria-label="find in playlist"
+                    className="w-full h-[28px] pl-7 pr-6 rounded-[5px] bg-surface-white border border-steel-gray text-[12px] text-ink-black placeholder:text-graphite-ink focus:outline-none focus:border-ink-black transition-colors"
+                  />
+                  {isFiltered ? (
+                    <button
+                      type="button"
+                      aria-label="clear playlist filter"
+                      onClick={() => setFilterQuery('')}
+                      className="absolute right-1.5 text-graphite-ink hover:text-ink-black cursor-pointer"
+                    >
+                      <Icon name="close" size={12} />
+                    </button>
+                  ) : null}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setSort({ field: 'added', direction: 'desc' })}
@@ -474,6 +608,18 @@ export function PlaylistDetailClient({
                 >
                   oldest added
                 </button>
+
+                {duplicateEntries.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setDupesModalOpen(true)}
+                    className="px-2.5 py-1 rounded-[5px] mono-label text-[10px] border border-amber bg-amber/20 text-ink-black hover:bg-amber/30 transition-colors cursor-pointer"
+                  >
+                    {duplicateEntries.length}{' '}
+                    {duplicateEntries.length === 1 ? 'duplicate' : 'duplicates'}
+                  </button>
+                ) : null}
+
                 {isSorted ? (
                   <button
                     type="button"
@@ -482,11 +628,7 @@ export function PlaylistDetailClient({
                   >
                     custom order ×
                   </button>
-                ) : (
-                  <span className="hidden sm:inline mono-label text-[10px] text-graphite-ink ml-2">
-                    DRAG OR ALT+↑/↓ TO REORDER
-                  </span>
-                )}
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -543,7 +685,7 @@ export function PlaylistDetailClient({
                 >
                   ADDED{sortArrow('added')}
                 </button>
-                {!isSorted ? <span className="w-[52px] shrink-0" /> : null}
+                {!isSorted && !isFiltered ? <span className="w-[52px] shrink-0" /> : null}
                 <span className="w-[24px] shrink-0" />
                 <button
                   type="button"
@@ -593,7 +735,7 @@ export function PlaylistDetailClient({
                   return (
                     <div
                       key={`${entry.track.id || entry.track.uri}-${entry.entryIndex}`}
-                      draggable={!mutating && !isSorted}
+                      draggable={!mutating && !isSorted && !isFiltered}
                       onDragStart={handleDragStart}
                       onDragOver={handleDragOver}
                       onDragLeave={() => {
@@ -631,15 +773,15 @@ export function PlaylistDetailClient({
                                   label: entry.track.name,
                                 })
                         }
-                        onPlay={isPremium ? () => handlePlayEntry(entry) : undefined}
-                        canReorder={!isSorted}
+                        onPlay={isPremium ? () => handlePlayEntry(entry, idx) : undefined}
+                        canReorder={!isSorted && !isFiltered}
                         onMoveUp={
-                          !isSorted && idx > 0
+                          !isSorted && !isFiltered && idx > 0
                             ? () => void handleReorder(idx, idx - 1)
                             : undefined
                         }
                         onMoveDown={
-                          !isSorted && idx < displayedEntries.length - 1
+                          !isSorted && !isFiltered && idx < displayedEntries.length - 1
                             ? () => void handleReorder(idx, idx + 1)
                             : undefined
                         }
@@ -725,6 +867,59 @@ export function PlaylistDetailClient({
               </Button>
             ) : null}
           </div>
+        ) : null}
+        {detail.canEdit ? (
+          <Modal
+            open={dupesModalOpen}
+            onClose={() => setDupesModalOpen(false)}
+            title="duplicate tracks found"
+            subtitle={`keeping the first copy of each song and removing ${duplicateEntries.length} extra ${
+              duplicateEntries.length === 1 ? 'occurrence' : 'occurrences'
+            }.`}
+            maxWidthClassName="max-w-[500px]"
+            footer={
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setDupesModalOpen(false)}
+                >
+                  cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={removingDupes || duplicateEntries.length === 0}
+                  onClick={() => void handleRemoveDuplicates()}
+                >
+                  {removingDupes
+                    ? 'removing…'
+                    : `remove ${duplicateEntries.length} ${
+                        duplicateEntries.length === 1 ? 'duplicate' : 'duplicates'
+                      }`}
+                </Button>
+              </div>
+            }
+          >
+            <ul className="divide-y divide-steel-gray border-t border-b border-steel-gray">
+              {duplicateEntries.map((dup) => (
+                <li
+                  key={`${dup.track.uri}-${dup.entryIndex}`}
+                  className="py-2 flex items-center justify-between gap-3 text-[13px]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-ink-black">{dup.track.name}</p>
+                    <p className="truncate text-[12px] text-graphite-ink">
+                      {getArtistNames(dup.track.artists)}
+                    </p>
+                  </div>
+                  <span className="mono-label text-[11px] text-graphite-ink shrink-0">
+                    #{dup.entryIndex + 1}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Modal>
         ) : null}
       </div>
     </div>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TRACK_SORT,
+  filterTrackItems,
+  findDuplicateIndices,
   sortTrackItems,
   toggleTrackSort,
 } from '@/lib/query/sort-tracks';
@@ -61,5 +63,32 @@ describe('lib/query/sort-tracks', () => {
 
     const albumDesc = sortTrackItems(ROWS, { field: 'album', direction: 'desc' }, extract);
     expect(albumDesc.map((r) => r.id)).toEqual(['1', '2', '3']);
+  });
+
+  it('filters track items across title, artist, and album case-insensitively', () => {
+    const filtered = filterTrackItems(ROWS, 'morn', (r) => ({
+      title: r.title,
+      artists: 'Oasis',
+      album: r.album,
+    }));
+    expect(filtered.map((r) => r.id)).toEqual(['1']);
+  });
+
+  it('detects duplicate playlist tracks while keeping the first occurrence and skipping local files', () => {
+    const playlist = [
+      { uri: 'spotify:track:aaa', title: 'Wonderwall', artist: 'Oasis', isLocal: false },
+      { uri: 'spotify:track:bbb', title: 'Mercy', artist: 'Shawn Mendes', isLocal: false },
+      { uri: 'spotify:track:aaa', title: 'Wonderwall', artist: 'Oasis', isLocal: false },
+      { uri: 'spotify:track:ccc', title: 'mercy', artist: 'shawn mendes', isLocal: false },
+      { uri: 'spotify:local:::local:120', title: 'Wonderwall', artist: 'Oasis', isLocal: true },
+    ];
+
+    const dupes = findDuplicateIndices(playlist, (p) => ({
+      uri: p.uri,
+      title: p.title,
+      primaryArtist: p.artist,
+      isLocal: p.isLocal,
+    }));
+    expect(dupes).toEqual([2, 3]);
   });
 });

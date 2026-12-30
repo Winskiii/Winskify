@@ -20,6 +20,7 @@ import {
   Library,
   ListMusic,
   ListVideo,
+  Moon,
   MoreHorizontal,
   Pause,
   Play,
@@ -84,7 +85,8 @@ export type IconName =
   | 'disc'
   | 'lyrics'
   | 'download'
-  | 'sparkles';
+  | 'sparkles'
+  | 'moon';
 
 type LucideLikeIcon = ComponentType<
   SVGProps<SVGSVGElement> & {
@@ -135,6 +137,7 @@ const ICON_MAP: Record<IconName, LucideLikeIcon> = {
   lyrics: AlignLeft,
   download: Download,
   sparkles: Sparkles,
+  moon: Moon,
 };
 
 export interface IconProps {

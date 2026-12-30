@@ -97,3 +97,73 @@ export function sortTrackItems<T>(
 
   return indexed.map((entry) => entry.item);
 }
+
+export interface FilterableTrackFields {
+  title: string;
+  artists: string;
+  album: string;
+}
+
+/**
+ * Case-insensitive substring filter across track title, artist names, and album name.
+ */
+export function filterTrackItems<T>(
+  items: readonly T[],
+  rawQuery: string,
+  extract: (item: T) => FilterableTrackFields
+): T[] {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return [...items];
+  return items.filter((item) => {
+    const f = extract(item);
+    return (
+      f.title.toLowerCase().includes(q) ||
+      f.artists.toLowerCase().includes(q) ||
+      f.album.toLowerCase().includes(q)
+    );
+  });
+}
+
+export interface DuplicateTrackCandidate {
+  uri: string;
+  title: string;
+  primaryArtist: string;
+  isLocal?: boolean;
+}
+
+/**
+ * Finds duplicate occurrences in a playlist while always keeping the FIRST occurrence.
+ * Matches by identical URI or identical normalized (title + primaryArtist).
+ * Skips local files since Spotify's DELETE playlist items API cannot remove local URIs.
+ */
+export function findDuplicateIndices<T>(
+  items: readonly T[],
+  extract: (item: T) => DuplicateTrackCandidate
+): number[] {
+  const seenUris = new Set<string>();
+  const seenKeys = new Set<string>();
+  const duplicateIndices: number[] = [];
+
+  items.forEach((item, idx) => {
+    const info = extract(item);
+    const normTitle = info.title.trim().toLowerCase();
+    const normArtist = info.primaryArtist.trim().toLowerCase();
+    const nameKey = normTitle && normArtist ? `${normTitle}::${normArtist}` : '';
+
+    const isDup =
+      (Boolean(info.uri) && seenUris.has(info.uri)) ||
+      (Boolean(nameKey) && seenKeys.has(nameKey));
+
+    if (isDup) {
+      if (!info.isLocal && info.uri.startsWith('spotify:track:')) {
+        duplicateIndices.push(idx);
+      }
+      return;
+    }
+
+    if (info.uri) seenUris.add(info.uri);
+    if (nameKey) seenKeys.add(nameKey);
+  });
+
+  return duplicateIndices;
+}

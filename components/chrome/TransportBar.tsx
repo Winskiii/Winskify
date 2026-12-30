@@ -14,6 +14,7 @@ import {
 import { getItemArtwork, getItemSecondaryText, isTrackDto } from '@/lib/query/format';
 import { Controls } from '@/components/player/Controls';
 import { ProgressLine } from '@/components/player/ProgressLine';
+import { SleepTimerMenu } from '@/components/player/SleepTimerMenu';
 import { VolumeSlider } from '@/components/player/VolumeSlider';
 import { Icon } from '@/components/ui/Icon';
 import { WarningTriangle } from '@/components/ui/WarningTriangle';
@@ -306,6 +307,8 @@ export function TransportBar({
               {state?.device?.name ?? 'device'}
             </span>
           </button>
+
+          <SleepTimerMenu state={state} disabled={isPreview} />
 
           <button
             type="button"

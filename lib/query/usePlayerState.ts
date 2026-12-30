@@ -55,6 +55,20 @@ export interface SdkLifecycleActions {
   activateElement: () => void;
 }
 
+export type SleepTimerMode = 'off' | 'duration' | 'end_of_track';
+
+export interface SleepTimerState {
+  mode: SleepTimerMode;
+  endsAtMs: number | null;
+  trackUri: string | null;
+}
+
+const DEFAULT_SLEEP_TIMER: SleepTimerState = {
+  mode: 'off',
+  endsAtMs: null,
+  trackUri: null,
+};
+
 export interface PlayerRuntimeContextValue {
   isPremium: boolean;
   markNonPremium: () => void;
@@ -76,6 +90,8 @@ export interface PlayerRuntimeContextValue {
   setLyricsOpen: (open: boolean) => void;
   playbackHealth: PlaybackHealth;
   setPlaybackHealth: (health: PlaybackHealth) => void;
+  sleepTimer: SleepTimerState;
+  setSleepTimer: (timer: SleepTimerState) => void;
   currentUserId: string | null;
 }
 
@@ -106,6 +122,8 @@ const PlayerRuntimeContext = createContext<PlayerRuntimeContextValue>({
   setLyricsOpen: () => undefined,
   playbackHealth: DEFAULT_PLAYBACK_HEALTH,
   setPlaybackHealth: () => undefined,
+  sleepTimer: DEFAULT_SLEEP_TIMER,
+  setSleepTimer: () => undefined,
   currentUserId: null,
 });
 
@@ -131,6 +149,7 @@ export function PlayerRuntimeProvider({
   const [isQueueOpen, setQueueOpen] = useState(false);
   const [isLyricsOpen, setLyricsOpen] = useState(false);
   const [playbackHealth, setPlaybackHealth] = useState<PlaybackHealth>(DEFAULT_PLAYBACK_HEALTH);
+  const [sleepTimer, setSleepTimer] = useState<SleepTimerState>(DEFAULT_SLEEP_TIMER);
   const sdkControllerRef = useRef<SdkLocalController | null>(null);
   const sdkLifecycleRef = useRef<SdkLifecycleActions | null>(null);
 
@@ -186,6 +205,8 @@ export function PlayerRuntimeProvider({
       setLyricsOpen,
       playbackHealth,
       setPlaybackHealth,
+      sleepTimer,
+      setSleepTimer,
       currentUserId,
     }),
     [
@@ -205,6 +226,7 @@ export function PlayerRuntimeProvider({
       isQueueOpen,
       isLyricsOpen,
       playbackHealth,
+      sleepTimer,
       currentUserId,
     ]
   );

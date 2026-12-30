@@ -143,6 +143,19 @@ export function AlbumDetailClient({ album }: AlbumDetailClientProps) {
           showAlbum={false}
           currentTrackUri={playerState?.item?.uri ?? null}
           emptyMessage="no tracks listed for this album."
+          onPlayFromDisplayed={
+            isPremium
+              ? (displayedTracks, clickedIdx) => {
+                  const uris = displayedTracks
+                    .slice(clickedIdx, clickedIdx + 100)
+                    .filter((t) => !t.isLocal && t.uri.startsWith('spotify:track:'))
+                    .map((t) => t.uri);
+                  if (uris.length > 0) {
+                    mutatePlayerAction({ action: 'play', uris });
+                  }
+                }
+              : undefined
+          }
           items={tracks.map((track, idx) => {
             const isSaved = Boolean(savedMap[track.uri]);
             return {

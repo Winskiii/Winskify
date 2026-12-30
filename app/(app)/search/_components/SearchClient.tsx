@@ -21,9 +21,40 @@ import { TrackList } from '@/components/catalog/TrackList';
 import { SpotifyAttribution } from '@/components/chrome/SpotifyAttribution';
 import { ItemActionMenu } from '@/components/menus/ItemActionMenu';
 import { Input } from '@/components/ui/Input';
+import { Icon } from '@/components/ui/Icon';
 import { Segmented } from '@/components/ui/Segmented';
 import { WarningNotice } from '@/components/ui/WarningTriangle';
 import type { SearchResultsDto } from '@/lib/types/spotify-dto';
+
+const RECENT_SEARCHES_KEY = 'winskify:recent-searches';
+const MAX_RECENT_SEARCHES = 8;
+
+function loadRecentSearches(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((v): v is string => typeof v === 'string' && v.trim().length >= 2)
+      .slice(0, MAX_RECENT_SEARCHES);
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentSearches(items: readonly string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      RECENT_SEARCHES_KEY,
+      JSON.stringify(items.slice(0, MAX_RECENT_SEARCHES))
+    );
+  } catch {
+    // Ignore storage quota or private-browsing errors
+  }
+}
 
 export type SearchFilterType =
   | 'all'
@@ -52,6 +83,11 @@ export function SearchClient({ initialQuery, initialType }: SearchClientProps) {
   const [inputValue, setInputValue] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery.trim());
   const [filterType, setFilterType] = useState<SearchFilterType>(initialType);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+
+  useEffect(() => {
+    setRecentSearches(loadRecentSearches());
+  }, []);
 
   // Focus input on `/` key when not typing in an input
   useEffect(() => {
@@ -109,6 +145,34 @@ export function SearchClient({ initialQuery, initialType }: SearchClientProps) {
   });
 
   const data = searchQuery.data;
+
+  // Record successful searches into local recent search history
+  useEffect(() => {
+    if (!canSearch || !data) return;
+    const normalized = debouncedQuery.trim();
+    if (normalized.length < 2) return;
+    setRecentSearches((prev) => {
+      const next = [
+        normalized,
+        ...prev.filter((q) => q.toLowerCase() !== normalized.toLowerCase()),
+      ].slice(0, MAX_RECENT_SEARCHES);
+      saveRecentSearches(next);
+      return next;
+    });
+  }, [canSearch, data, debouncedQuery]);
+
+  const handleRemoveRecent = (term: string) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((q) => q !== term);
+      saveRecentSearches(next);
+      return next;
+    });
+  };
+
+  const handleClearRecents = () => {
+    setRecentSearches([]);
+    saveRecentSearches([]);
+  };
   const trackUris = useMemo(
     () => (data?.tracks ?? []).map((t) => t.uri),
     [data?.tracks]
@@ -165,6 +229,44 @@ export function SearchClient({ initialQuery, initialType }: SearchClientProps) {
             ]}
           />
         </div>
+
+        {recentSearches.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="mono-label text-[10px] text-graphite-ink">RECENT</span>
+            {recentSearches.map((term) => (
+              <span
+                key={term}
+                className="inline-flex items-center rounded-[5px] bg-surface-white border border-steel-gray text-[12px] text-ink-black overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInputValue(term);
+                    setDebouncedQuery(term);
+                  }}
+                  className="px-2.5 py-1 hover:bg-canvas-mist transition-colors cursor-pointer"
+                >
+                  {term}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`remove ${term} from recent searches`}
+                  onClick={() => handleRemoveRecent(term)}
+                  className="px-1.5 py-1 text-graphite-ink hover:text-ink-black hover:bg-canvas-mist border-l border-steel-gray/70 cursor-pointer"
+                >
+                  <Icon name="close" size={11} />
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={handleClearRecents}
+              className="mono-label text-[10px] text-graphite-ink hover:text-ink-black underline underline-offset-4 ml-1 cursor-pointer"
+            >
+              clear all
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {searchQuery.isError ? (

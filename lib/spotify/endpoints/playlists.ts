@@ -64,10 +64,25 @@ export const addPlaylistItemsSchema = z
 
 export const removePlaylistItemsSchema = z
   .object({
-    uris: z.array(spotifyPlayableUriSchema).min(1).max(100),
+    uris: z.array(spotifyPlayableUriSchema).min(1).max(100).optional(),
+    tracks: z
+      .array(
+        z
+          .object({
+            uri: spotifyPlayableUriSchema,
+            positions: z.array(z.number().int().min(0)).min(1).max(100),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(100)
+      .optional(),
     snapshotId: spotifySnapshotIdSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine((val) => Boolean(val.uris?.length || val.tracks?.length), {
+    message: 'Provide at least one URI or positioned track to remove',
+  });
 
 export const reorderPlaylistItemsSchema = z
   .object({
@@ -313,21 +328,12 @@ export async function removePlaylistItems(
 
   await assertPlaylistOwnership(userId, validId);
 
-  const itemsPayload = input.uris.map((uri) => ({ uri }));
+  const itemsPayload = input.tracks
+    ? input.tracks.map((t) => ({ uri: t.uri, positions: t.positions }))
+    : (input.uris ?? []).map((uri) => ({ uri }));
   let res: { snapshot_id: string };
-  try {
-    res = await spotifyFetch(userId, `/playlists/${validId}/items`, {
-      method: 'DELETE',
-      body: {
-        items: itemsPayload,
-        ...(input.snapshotId ? { snapshot_id: input.snapshotId } : {}),
-      },
-      schema: snapshotResponseSchema,
-    });
-  } catch (err) {
-    if (!isItemsEndpointFallbackError(err)) {
-      throw err;
-    }
+  if (input.tracks) {
+    // Positioned removal requires /tracks endpoint so only exact duplicate indices are deleted
     res = await spotifyFetch(userId, `/playlists/${validId}/tracks`, {
       method: 'DELETE',
       body: {
@@ -336,6 +342,29 @@ export async function removePlaylistItems(
       },
       schema: snapshotResponseSchema,
     });
+  } else {
+    try {
+      res = await spotifyFetch(userId, `/playlists/${validId}/items`, {
+        method: 'DELETE',
+        body: {
+          items: itemsPayload,
+          ...(input.snapshotId ? { snapshot_id: input.snapshotId } : {}),
+        },
+        schema: snapshotResponseSchema,
+      });
+    } catch (err) {
+      if (!isItemsEndpointFallbackError(err)) {
+        throw err;
+      }
+      res = await spotifyFetch(userId, `/playlists/${validId}/tracks`, {
+        method: 'DELETE',
+        body: {
+          tracks: itemsPayload,
+          ...(input.snapshotId ? { snapshot_id: input.snapshotId } : {}),
+        },
+        schema: snapshotResponseSchema,
+      });
+    }
   }
 
   return { snapshotId: res.snapshot_id };

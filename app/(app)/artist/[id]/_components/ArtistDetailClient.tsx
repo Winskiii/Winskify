@@ -163,6 +163,19 @@ export function ArtistDetailClient({
             <TrackList
               currentTrackUri={playerState?.item?.uri ?? null}
               emptyMessage="no top tracks available for this artist."
+              onPlayFromDisplayed={
+                isPremium
+                  ? (displayedTracks, clickedIdx) => {
+                      const uris = displayedTracks
+                        .slice(clickedIdx, clickedIdx + 100)
+                        .filter((t) => !t.isLocal && t.uri.startsWith('spotify:track:'))
+                        .map((t) => t.uri);
+                      if (uris.length > 0) {
+                        mutatePlayerAction({ action: 'play', uris });
+                      }
+                    }
+                  : undefined
+              }
               items={topTracks.map((track, idx) => {
                 const isSpotifyTrack = !track.isLocal && track.uri.startsWith('spotify:track:');
                 const isSaved = isSpotifyTrack && Boolean(savedMap[track.uri]);
