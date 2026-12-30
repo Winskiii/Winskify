@@ -9,6 +9,13 @@ import {
   getBestImageUrl,
 } from '@/lib/query/format';
 import {
+  DEFAULT_TRACK_SORT,
+  sortTrackItems,
+  toggleTrackSort,
+  type TrackSortField,
+  type TrackSortState,
+} from '@/lib/query/sort-tracks';
+import {
   usePlayerAction,
   usePlayerRuntime,
   usePlayerState,
@@ -88,8 +95,21 @@ export function PlaylistDetailClient({
   const [error, setError] = useState<string | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [sort, setSort] = useState<TrackSortState>(DEFAULT_TRACK_SORT);
 
   const trackEntries = useMemo(() => extractTracks(items), [items]);
+  const displayedEntries = useMemo(() => {
+    if (sort.field === 'default') return trackEntries;
+    return sortTrackItems(trackEntries, sort, (entry) => ({
+      title: entry.track.name,
+      album: entry.track.album.name,
+      timestampIso: entry.addedAt,
+      durationMs: entry.track.durationMs,
+    }));
+  }, [sort, trackEntries]);
+  const isSorted = sort.field !== 'default';
+  const sortArrow = (field: TrackSortField) =>
+    sort.field === field ? (sort.direction === 'asc' ? ' ↑' : ' ↓') : '';
   const trackUris = useMemo(
     () => trackEntries.filter((entry) => !entry.isLocal).map((entry) => entry.track.uri),
     [trackEntries]
@@ -137,6 +157,43 @@ export function PlaylistDetailClient({
       // ignore secondary refresh error
     }
   }, [detail.id]);
+
+  const handleLoadAll = async () => {
+    if (!hasMore || loadingMore) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      let nextOffset = items.length;
+      let more = true;
+      let pages = 0;
+      const accumulated = [...items];
+      let latestSnap = snapshotId;
+
+      while (more && pages < 10) {
+        const params = new URLSearchParams({
+          offset: String(nextOffset),
+          limit: '50',
+        });
+        const res = await apiFetch<PlaylistDetailDto>(
+          `/api/playlists/${encodeURIComponent(detail.id)}?${params.toString()}`
+        );
+        if (res.items.items.length === 0) break;
+        accumulated.push(...res.items.items);
+        nextOffset = accumulated.length;
+        latestSnap = res.snapshotId;
+        more = res.items.hasMore;
+        pages += 1;
+      }
+
+      setItems(accumulated);
+      setSnapshotId(latestSnap);
+      setHasMore(more);
+    } catch (err) {
+      setError(humanizeApiError(err));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleLoadMore = async () => {
     if (!hasMore || loadingMore) return;
@@ -389,51 +446,132 @@ export function PlaylistDetailClient({
           >
             ← all playlists
           </Link>
-          {detail.canEdit ? (
-            <p className="mono-label text-graphite-ink">
-              DRAG ROWS OR PRESS ALT+↑/↓ TO REORDER
-            </p>
-          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {detail.canEdit ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSort({ field: 'added', direction: 'desc' })}
+                  className={[
+                    'px-2.5 py-1 rounded-[5px] mono-label text-[10px] border transition-colors cursor-pointer',
+                    sort.field === 'added' && sort.direction === 'desc'
+                      ? 'bg-ink-black text-canvas-mist border-ink-black'
+                      : 'bg-surface-white text-graphite-ink border-steel-gray hover:text-ink-black',
+                  ].join(' ')}
+                >
+                  newest added
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSort({ field: 'added', direction: 'asc' })}
+                  className={[
+                    'px-2.5 py-1 rounded-[5px] mono-label text-[10px] border transition-colors cursor-pointer',
+                    sort.field === 'added' && sort.direction === 'asc'
+                      ? 'bg-ink-black text-canvas-mist border-ink-black'
+                      : 'bg-surface-white text-graphite-ink border-steel-gray hover:text-ink-black',
+                  ].join(' ')}
+                >
+                  oldest added
+                </button>
+                {isSorted ? (
+                  <button
+                    type="button"
+                    onClick={() => setSort(DEFAULT_TRACK_SORT)}
+                    className="px-2.5 py-1 rounded-[5px] mono-label text-[10px] border border-amber bg-amber/15 text-ink-black hover:bg-amber/25 transition-colors cursor-pointer"
+                  >
+                    custom order ×
+                  </button>
+                ) : (
+                  <span className="hidden sm:inline mono-label text-[10px] text-graphite-ink ml-2">
+                    DRAG OR ALT+↑/↓ TO REORDER
+                  </span>
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
 
         {error ? <WarningNotice message={error} /> : null}
 
         {detail.canEdit ? (
-          trackEntries.length === 0 ? (
+          displayedEntries.length === 0 ? (
             <p className="text-[13px] leading-[1.5] font-thin text-graphite-ink py-[22px] border-t border-b border-steel-gray">
               this playlist has no tracks yet.
             </p>
           ) : (
             <div className="w-full">
-              <div
-                aria-hidden="true"
-                className="h-[33px] border-b border-ink-black flex items-center gap-[15px] px-1 text-graphite-ink"
-              >
-                <span className="mono-label w-[28px] text-right shrink-0">#</span>
+              <div className="h-[34px] border-b border-ink-black flex items-center gap-[15px] px-1 text-graphite-ink select-none">
+                <button
+                  type="button"
+                  onClick={() => setSort(DEFAULT_TRACK_SORT)}
+                  title="Reset to custom playlist order"
+                  className={`mono-label w-[28px] text-right shrink-0 cursor-pointer hover:text-ink-black transition-colors ${
+                    sort.field === 'default' ? 'text-ink-black' : ''
+                  }`}
+                >
+                  #
+                </button>
                 <span className="w-[40px] shrink-0" />
-                <span className="mono-label flex-1 min-w-0">TITLE</span>
-                <span className="mono-label hidden md:block w-[22%] shrink-0">ALBUM</span>
-                <span className="mono-label hidden lg:block w-[72px] text-right shrink-0">
-                  ADDED
-                </span>
-                <span className="w-[52px] shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => setSort((prev) => toggleTrackSort(prev, 'title'))}
+                  title="Sort by song title (A–Z / Z–A)"
+                  className={`mono-label flex-1 min-w-0 text-left cursor-pointer hover:text-ink-black transition-colors ${
+                    sort.field === 'title' ? 'text-ink-black font-medium' : ''
+                  }`}
+                >
+                  TITLE{sortArrow('title')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSort((prev) => toggleTrackSort(prev, 'album'))}
+                  title="Sort by album (A–Z / Z–A)"
+                  className={`mono-label hidden md:block w-[22%] text-left shrink-0 cursor-pointer hover:text-ink-black transition-colors ${
+                    sort.field === 'album' ? 'text-ink-black font-medium' : ''
+                  }`}
+                >
+                  ALBUM{sortArrow('album')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSort((prev) => toggleTrackSort(prev, 'added'))}
+                  title="Sort by date added (newest / oldest)"
+                  className={`mono-label hidden lg:block w-[84px] text-right shrink-0 cursor-pointer hover:text-ink-black transition-colors ${
+                    sort.field === 'added' ? 'text-ink-black font-medium' : ''
+                  }`}
+                >
+                  ADDED{sortArrow('added')}
+                </button>
+                {!isSorted ? <span className="w-[52px] shrink-0" /> : null}
                 <span className="w-[24px] shrink-0" />
-                <span className="mono-label w-[44px] text-right shrink-0">LEN</span>
+                <button
+                  type="button"
+                  onClick={() => setSort((prev) => toggleTrackSort(prev, 'duration'))}
+                  title="Sort by song length (longest / shortest)"
+                  className={`mono-label w-[52px] text-right shrink-0 cursor-pointer hover:text-ink-black transition-colors ${
+                    sort.field === 'duration' ? 'text-ink-black font-medium' : ''
+                  }`}
+                >
+                  LEN{sortArrow('duration')}
+                </button>
                 <span className="w-[24px] shrink-0" />
               </div>
 
               <div role="list" aria-label="editable playlist track list">
-                {trackEntries.map((entry, idx) => {
+                {displayedEntries.map((entry, idx) => {
                   const isSaved = Boolean(savedMap[entry.track.uri]);
-                  const isDragTarget = dragOverIndex === idx && dragIndex !== idx;
+                  const isDragTarget = !isSorted && dragOverIndex === idx && dragIndex !== idx;
 
                   const handleDragStart = (event: DragEvent<HTMLDivElement>) => {
+                    if (isSorted) return;
                     setDragIndex(idx);
                     event.dataTransfer.effectAllowed = 'move';
                     event.dataTransfer.setData('text/plain', String(idx));
                   };
 
                   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+                    if (isSorted) return;
                     event.preventDefault();
                     event.dataTransfer.dropEffect = 'move';
                     if (dragOverIndex !== idx) {
@@ -442,6 +580,7 @@ export function PlaylistDetailClient({
                   };
 
                   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+                    if (isSorted) return;
                     event.preventDefault();
                     const fromIdx = dragIndex;
                     setDragIndex(null);
@@ -454,7 +593,7 @@ export function PlaylistDetailClient({
                   return (
                     <div
                       key={`${entry.track.id || entry.track.uri}-${entry.entryIndex}`}
-                      draggable={!mutating}
+                      draggable={!mutating && !isSorted}
                       onDragStart={handleDragStart}
                       onDragOver={handleDragOver}
                       onDragLeave={() => {
@@ -493,10 +632,14 @@ export function PlaylistDetailClient({
                                 })
                         }
                         onPlay={isPremium ? () => handlePlayEntry(entry) : undefined}
-                        canReorder
-                        onMoveUp={idx > 0 ? () => void handleReorder(idx, idx - 1) : undefined}
+                        canReorder={!isSorted}
+                        onMoveUp={
+                          !isSorted && idx > 0
+                            ? () => void handleReorder(idx, idx - 1)
+                            : undefined
+                        }
                         onMoveDown={
-                          idx < trackEntries.length - 1
+                          !isSorted && idx < displayedEntries.length - 1
                             ? () => void handleReorder(idx, idx + 1)
                             : undefined
                         }
@@ -564,7 +707,7 @@ export function PlaylistDetailClient({
         )}
 
         {hasMore ? (
-          <div className="pt-[15px] flex justify-end">
+          <div className="pt-[15px] flex flex-wrap items-center justify-end gap-2">
             <Button
               variant="secondary"
               disabled={loadingMore}
@@ -572,6 +715,15 @@ export function PlaylistDetailClient({
             >
               {loadingMore ? 'loading…' : 'load more tracks'}
             </Button>
+            {detail.totalTracks > items.length ? (
+              <Button
+                variant="primary"
+                disabled={loadingMore}
+                onClick={() => void handleLoadAll()}
+              >
+                {loadingMore ? 'loading…' : `load all (${detail.totalTracks})`}
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
