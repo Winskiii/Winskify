@@ -52,6 +52,9 @@ interface SpotifySdkPlaybackState {
     seeking?: boolean;
     skipping_next?: boolean;
     skipping_prev?: boolean;
+    toggling_shuffle?: boolean;
+    toggling_repeat_context?: boolean;
+    toggling_repeat_track?: boolean;
   };
   track_window?: {
     current_track?: SpotifySdkTrack | null;
@@ -191,6 +194,9 @@ function mapSdkStateToPlaybackDto(
       seeking: sdkState.disallows?.seeking,
       skippingNext: sdkState.disallows?.skipping_next,
       skippingPrev: sdkState.disallows?.skipping_prev,
+      togglingShuffle: sdkState.disallows?.toggling_shuffle,
+      togglingRepeatContext: sdkState.disallows?.toggling_repeat_context,
+      togglingRepeatTrack: sdkState.disallows?.toggling_repeat_track,
     },
   };
 }
@@ -231,6 +237,10 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
   const readyWaitersRef = useRef<Array<(id: string | null) => void>>([]);
   const watchdogRef = useRef<WatchdogSnapshot>(createInitialWatchdogSnapshot());
   const autoPausedByLagRef = useRef(false);
+  const lastActiveTrackRef = useRef<{ uri: string; wasNearEnd: boolean; repeatTrack: boolean } | null>(
+    null
+  );
+  const repeatReplayGuardUntilRef = useRef<number>(0);
 
   const forceLocalAutoPause = useCallback(
     (
@@ -452,6 +462,42 @@ export function WebPlayerProvider({ children, nonce }: WebPlayerProviderProps) {
 
       const sdkState = payload as SpotifySdkPlaybackState;
       setSdkState(true, deviceIdRef.current);
+
+      // Guaranteed Repeat-One safeguard for single-URI searched tracks:
+      // Spotify Web Playback SDK sometimes finishes a single-URI track at paused=true, position=0
+      // even when repeat_mode === 2 (track). Automatically replay from 0:00 without user input.
+      const currentTrackUri = sdkState.track_window?.current_track?.uri ?? null;
+      const trackDuration = sdkState.duration || sdkState.track_window?.current_track?.duration_ms || 0;
+      const isRepeatTrack = sdkState.repeat_mode === 2;
+      const prevTrackInfo = lastActiveTrackRef.current;
+
+      if (
+        sdkState.paused &&
+        sdkState.position === 0 &&
+        currentTrackUri &&
+        isRepeatTrack &&
+        !autoPausedByLagRef.current &&
+        prevTrackInfo?.uri === currentTrackUri &&
+        prevTrackInfo.wasNearEnd &&
+        Date.now() > repeatReplayGuardUntilRef.current
+      ) {
+        repeatReplayGuardUntilRef.current = Date.now() + 2_000;
+        void player
+          .seek(0)
+          .then(() => player.resume())
+          .catch(() => undefined);
+      }
+
+      if (currentTrackUri) {
+        lastActiveTrackRef.current = {
+          uri: currentTrackUri,
+          wasNearEnd:
+            !sdkState.paused &&
+            trackDuration > 4_000 &&
+            sdkState.position >= trackDuration - 4_000,
+          repeatTrack: isRepeatTrack,
+        };
+      }
 
       const applyState = (volPct: number) => {
         if (!mountedRef.current || !deviceIdRef.current) return;

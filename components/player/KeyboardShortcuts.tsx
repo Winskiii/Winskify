@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  getNextRepeatState,
   usePlayerAction,
   usePlayerRuntime,
   usePlayerState,
@@ -112,15 +113,24 @@ export function KeyboardShortcuts() {
         return;
       }
 
+      if (key.toLowerCase() === 'r') {
+        event.preventDefault();
+        mutatePlayerAction({ action: 'repeat', state: getNextRepeatState(state) });
+        return;
+      }
+
       if (key === 'ArrowRight') {
         event.preventDefault();
         if (event.shiftKey) {
           mutatePlayerAction({ action: 'next' });
         } else if (state?.item) {
-          const nextPos = Math.min(
-            state.item.durationMs,
-            (state.progressMs ?? 0) + 10_000
-          );
+          const livePos = state.isPlaying
+            ? Math.min(
+                state.item.durationMs,
+                (state.progressMs ?? 0) + Math.max(0, Date.now() - state.timestamp)
+              )
+            : (state.progressMs ?? 0);
+          const nextPos = Math.min(state.item.durationMs, livePos + 10_000);
           mutatePlayerAction({ action: 'seek', positionMs: nextPos });
         }
         return;
@@ -131,7 +141,13 @@ export function KeyboardShortcuts() {
         if (event.shiftKey) {
           mutatePlayerAction({ action: 'previous' });
         } else if (state?.item) {
-          const nextPos = Math.max(0, (state.progressMs ?? 0) - 10_000);
+          const livePos = state.isPlaying
+            ? Math.min(
+                state.item.durationMs,
+                (state.progressMs ?? 0) + Math.max(0, Date.now() - state.timestamp)
+              )
+            : (state.progressMs ?? 0);
+          const nextPos = Math.max(0, livePos - 10_000);
           mutatePlayerAction({ action: 'seek', positionMs: nextPos });
         }
         return;

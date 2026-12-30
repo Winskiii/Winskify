@@ -242,14 +242,35 @@ async function dispatchPlayerAction(
     }
 
     case 'repeat': {
-      await spotifyFetch<null>(userId, '/me/player/repeat', {
-        method: 'PUT',
-        query: {
-          state: input.state,
-          device_id: targetDeviceId,
-        },
-        isPlayerEndpoint: true,
-      });
+      try {
+        await spotifyFetch<null>(userId, '/me/player/repeat', {
+          method: 'PUT',
+          query: {
+            state: input.state,
+            device_id: targetDeviceId,
+          },
+          isPlayerEndpoint: true,
+        });
+      } catch (err) {
+        // When playing a single searched track with no context, Spotify rejects state="context"
+        // with 403 restriction violated — automatically fall back to repeating that single track.
+        if (
+          input.state === 'context' &&
+          err instanceof SpotifyApiError &&
+          (err.code === 'forbidden' || err.code === 'forbidden_tier')
+        ) {
+          await spotifyFetch<null>(userId, '/me/player/repeat', {
+            method: 'PUT',
+            query: {
+              state: 'track',
+              device_id: targetDeviceId,
+            },
+            isPlayerEndpoint: true,
+          });
+          return;
+        }
+        throw err;
+      }
       return;
     }
 

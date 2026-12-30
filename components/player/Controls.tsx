@@ -55,12 +55,23 @@ export function Controls({
     : 'text-ink-black hover:bg-ink-black/10 disabled:text-graphite-ink disabled:opacity-40 disabled:hover:bg-transparent';
   const activeBar = isDark ? 'bg-amber' : 'bg-ink-black';
 
+  const hasContext = Boolean(state?.context?.uri) && !Boolean(disallows.togglingRepeatContext);
   const repeatLabel =
     repeatState === 'off'
-      ? 'enable repeat context'
+      ? hasContext
+        ? 'enable repeat all'
+        : 'enable repeat 1 song'
       : repeatState === 'context'
-        ? 'enable repeat track'
+        ? 'enable repeat 1 song'
         : 'disable repeat';
+  const repeatTitle =
+    repeatState === 'off'
+      ? hasContext
+        ? 'Repeat All (click twice for Repeat 1)'
+        : 'Repeat 1 Song'
+      : repeatState === 'context'
+        ? 'Repeating All (click for Repeat 1 Song)'
+        : 'Repeating 1 Song (click to turn off)';
 
   return (
     <div
@@ -143,15 +154,15 @@ export function Controls({
         disabled={repeatDisabled}
         aria-label={repeatLabel}
         aria-pressed={repeatState !== 'off'}
-        title={
-          repeatState === 'off'
-            ? 'Repeat Playlist / Album'
-            : repeatState === 'context'
-              ? 'Repeat Single Track'
-              : 'Disable Repeat'
-        }
+        title={repeatTitle}
         onClick={onCycleRepeat}
-        className={`relative inline-flex items-center justify-center min-w-[34px] min-h-[34px] rounded-[5px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${baseBtn}`}
+        className={`relative inline-flex items-center justify-center min-w-[34px] min-h-[34px] rounded-[5px] cursor-pointer disabled:cursor-not-allowed transition-colors duration-[120ms] ease-linear ${
+          repeatState === 'track'
+            ? isDark
+              ? 'text-amber hover:bg-canvas-mist/15'
+              : 'text-ink-black hover:bg-ink-black/10'
+            : baseBtn
+        }`}
       >
         <Icon name={repeatState === 'track' ? 'repeat-one' : 'repeat'} size={20} />
         {repeatState !== 'off' ? (

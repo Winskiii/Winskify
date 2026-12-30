@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
+  getNextRepeatState,
   useInterpolatedProgress,
   usePlayerAction,
   usePlayerRuntime,
@@ -96,10 +97,7 @@ export function TransportBar({
 
   const handleCycleRepeat = () => {
     if (isPreview) return;
-    const current = state?.repeatState ?? 'off';
-    const next: 'off' | 'context' | 'track' =
-      current === 'off' ? 'context' : current === 'context' ? 'track' : 'off';
-    mutatePlayerAction({ action: 'repeat', state: next });
+    mutatePlayerAction({ action: 'repeat', state: getNextRepeatState(state) });
   };
 
   const handleSeek = (positionMs: number) => {

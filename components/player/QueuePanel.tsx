@@ -184,15 +184,20 @@ export function QueuePanel({ enabled = true, className = '' }: QueuePanelProps) 
               </p>
             ) : (
               <div className="border-t border-steel-gray">
-                {data.queue.map((entry, idx) => (
-                  <QueueRow
-                    key={`${entry.item.uri}-${idx}`}
-                    item={entry.item}
-                    indexLabel={String(idx + 1).padStart(2, '0')}
-                    canPlay={isPremium}
-                    onPlay={() => handlePlayItem(entry.item.uri)}
-                  />
-                ))}
+                {data.queue.map((entry, idx) => {
+                  const isLocalTrack =
+                    (isTrackDto(entry.item) && Boolean(entry.item.isLocal)) ||
+                    entry.item.uri.startsWith('spotify:local:');
+                  return (
+                    <QueueRow
+                      key={`${entry.item.uri}-${idx}`}
+                      item={entry.item}
+                      indexLabel={String(idx + 1).padStart(2, '0')}
+                      canPlay={isPremium && !isLocalTrack}
+                      onPlay={isLocalTrack ? undefined : () => handlePlayItem(entry.item.uri)}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>

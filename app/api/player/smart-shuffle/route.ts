@@ -56,9 +56,13 @@ export async function POST(request: NextRequest) {
     const rawBody: unknown = await request.json().catch(() => ({}));
     const body = smartShuffleBodySchema.parse(rawBody);
 
-    // 1. Gather core tracks (either from a specific playlist or from user's top + saved library)
+    // 1. Check current playback first so we NEVER interrupt a song that is currently playing
+    const currentPlayback = await getPlaybackState(ctx.userId).catch(() => null);
+    const isCurrentlyPlaying = Boolean(currentPlayback?.isPlaying && currentPlayback?.item);
+    const currentTrackUri = currentPlayback?.item?.uri ?? null;
+
+    // 2. Gather core tracks (either from a specific playlist or from user's top + saved library)
     const coreTracks: SmartShuffleTrackInput[] = [];
-    let avoidFirstUri: string | null = null;
 
     if (body.playlistId) {
       const playlist = await getPlaylistDetail(ctx.userId, body.playlistId, {
@@ -71,15 +75,11 @@ export async function POST(request: NextRequest) {
         if (mapped) coreTracks.push(mapped);
       }
     } else {
-      const [playbackRes, topRes, savedRes] = await Promise.allSettled([
-        getPlaybackState(ctx.userId),
+      const [topRes, savedRes] = await Promise.allSettled([
         getTopTracks(ctx.userId, { range: 'short_term', limit: 30, offset: 0, includeDeltas: false }),
         getSavedTracks(ctx.userId, { limit: 20, offset: 0 }),
       ]);
 
-      if (playbackRes.status === 'fulfilled' && playbackRes.value?.item) {
-        avoidFirstUri = playbackRes.value.item.uri;
-      }
       if (topRes.status === 'fulfilled') {
         for (const t of topRes.value.items) {
           const mapped = toSmartInput(t);
@@ -160,18 +160,68 @@ export async function POST(request: NextRequest) {
     }
 
     // 3. Run Winskify's anti-clumping + discovery interleaving Smart Shuffle algorithm
-    const result = buildSmartShuffleOrder(coreTracks, discoveryPool, {
-      mode: body.mode,
-      maxTracks: 45,
-      avoidFirstUri,
-    });
+    // When already playing a song, exclude that exact track URI so we queue fresh upcoming tracks behind it
+    const filteredCore =
+      isCurrentlyPlaying && currentTrackUri
+        ? coreTracks.filter((t) => t.uri !== currentTrackUri)
+        : coreTracks;
+    const filteredDiscovery =
+      isCurrentlyPlaying && currentTrackUri
+        ? discoveryPool.filter((t) => t.uri !== currentTrackUri)
+        : discoveryPool;
+
+    const result = buildSmartShuffleOrder(
+      filteredCore.length > 0 ? filteredCore : coreTracks,
+      filteredDiscovery,
+      {
+        mode: body.mode,
+        maxTracks: isCurrentlyPlaying ? 12 : 45,
+        avoidFirstUri: currentTrackUri,
+      }
+    );
 
     const uris = result.items.map((item) => item.uri);
     if (uris.length === 0) {
       throw new SpotifyApiError('validation', 400, 'could not assemble smart shuffle tracks.');
     }
 
-    // 4. Start playback with our exact smart-shuffled order (disable Spotify's naive shuffle)
+    // 4. If a song is currently playing, QUEUE the smart-shuffled tracks in exact FIFO order
+    // without cutting off the current song! Otherwise start playing immediately.
+    if (isCurrentlyPlaying) {
+      let queuedCount = 0;
+      let queuedCore = 0;
+      let queuedDiscovery = 0;
+      const queuedArtists = new Set<string>();
+
+      for (const item of result.items) {
+        await executePlayerAction(ctx.userId, {
+          action: 'queue',
+          uri: item.uri,
+          deviceId: body.deviceId,
+        });
+        queuedCount += 1;
+        if (item.source === 'discovery') queuedDiscovery += 1;
+        else queuedCore += 1;
+        queuedArtists.add(item.primaryArtistKey);
+      }
+
+      await executePlayerAction(ctx.userId, {
+        action: 'shuffle',
+        state: false,
+        deviceId: body.deviceId,
+      }).catch(() => {});
+
+      return jsonNoStore({
+        ok: true,
+        action: 'queued' as const,
+        mode: body.mode,
+        totalTracks: queuedCount,
+        coreCount: queuedCore,
+        discoveryCount: queuedDiscovery,
+        uniqueArtists: queuedArtists.size,
+      });
+    }
+
     await executePlayerAction(ctx.userId, {
       action: 'play',
       deviceId: body.deviceId,
@@ -185,6 +235,7 @@ export async function POST(request: NextRequest) {
 
     return jsonNoStore({
       ok: true,
+      action: 'playing' as const,
       mode: body.mode,
       totalTracks: result.items.length,
       coreCount: result.coreCount,

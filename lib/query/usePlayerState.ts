@@ -355,6 +355,27 @@ function applyOptimisticPlayerAction(
   }
 }
 
+export type RepeatMode = 'off' | 'context' | 'track';
+
+/**
+ * Computes the next repeat mode cleanly:
+ * - With a playback context (playlist/album/artist): off -> context (repeat all) -> track (repeat 1) -> off
+ * - Without a context (e.g. single searched song where Spotify disallows context repeat): off -> track (repeat 1) -> off
+ */
+export function getNextRepeatState(state: PlaybackStateDto | null | undefined): RepeatMode {
+  const current: RepeatMode = state?.repeatState ?? 'off';
+  const canRepeatContext =
+    Boolean(state?.context?.uri) && !Boolean(state?.disallows?.togglingRepeatContext);
+
+  if (current === 'off') {
+    return canRepeatContext ? 'context' : 'track';
+  }
+  if (current === 'context') {
+    return 'track';
+  }
+  return 'off';
+}
+
 /**
  * Optimistic player mutation hook with rollback on failure and +400ms / +1500ms revalidation.
  */
@@ -581,6 +602,7 @@ export interface SmartShufflePayload {
 
 export interface SmartShuffleResponse {
   ok: true;
+  action: 'queued' | 'playing';
   mode: 'balanced' | 'discovery' | 'familiar';
   totalTracks: number;
   coreCount: number;
@@ -658,9 +680,15 @@ export function useSmartShuffle() {
     onSuccess: (res) => {
       const discoveryPart =
         res.discoveryCount > 0 ? ` + ${res.discoveryCount} fresh picks` : '';
-      showToast(
-        `smart shuffle active — ${res.totalTracks} tracks (${res.coreCount} yours${discoveryPart})`
-      );
+      if (res.action === 'queued') {
+        showToast(
+          `smart shuffle queued ${res.totalTracks} tracks (${res.coreCount} yours${discoveryPart}) — current song keeps playing`
+        );
+      } else {
+        showToast(
+          `smart shuffle playing — ${res.totalTracks} tracks (${res.coreCount} yours${discoveryPart})`
+        );
+      }
       window.setTimeout(() => {
         void queryClient.invalidateQueries({ queryKey: queryKeys.player.state() });
         void queryClient.invalidateQueries({ queryKey: queryKeys.player.queue() });
